@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import math
 import os
 import re
 from dataclasses import dataclass
@@ -46,7 +47,7 @@ TREN_NAIK_TURUN_TOLERANSI = 0.05
 TREN_JAM_KEDEPAN = 3
 FORECAST_WINDOW_HOURS = 24
 CHART_HEIGHT = 330          # px; naikkan jika layar lebih tinggi, turunkan untuk laptop kecil
-JUMLAH_PUNCAK = 4           # jumlah kartu "puncak prediksi berikutnya"
+JUMLAH_PUNCAK = 3           # jumlah kartu "puncak prediksi berikutnya"
 
 # Kolom yang dikenali pada berkas prediksi (sama seperti versi sebelumnya)
 KOLOM_WAKTU_PREDIKSI = ["tanggal_prediksi", "Waktu_WIB", "Waktu"]
@@ -272,6 +273,19 @@ CSS = """
 .acm__bar div{height:100%;border-radius:2px}
 .acm--empty{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 
+/* Fase bulan */
+.moonc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.moonc__top{display:flex;gap:12px;align-items:center}
+.moon{position:relative;width:44px;height:44px;flex:none;border-radius:50%;background:#16293F;overflow:hidden;
+  box-shadow:0 0 0 1px #2A4666}
+.moon__half{position:absolute;top:0;bottom:0;width:50%;background:#E8EEF5}
+.moon__term{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);border-radius:50%}
+.moonc__n{font:600 19px/1.15 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.moonc__s{font-size:12px;color:var(--muted)}
+.moonc__tide{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:5px}
+.moonc__nx{display:flex;justify-content:space-between;gap:10px;margin-top:7px;font-size:12px;color:var(--muted);line-height:1.35}
+.moonc__nx b{color:var(--text);font-weight:600}
+
 @media (max-width:1200px){
   .hero{grid-template-columns:196px 1fr}.tiles{grid-column:1 / -1}
 }
@@ -370,6 +384,148 @@ def play_audio(file_path: str) -> None:
 
 
 # =========================================================================
+# 3b. FASE BULAN (hitungan astronomi lokal, tanpa API)
+#     Waktu bulan baru/purnama: algoritma Meeus "Astronomical Algorithms" bab 49 (akurasi beberapa menit).
+#     Iluminasi dan fase: interpolasi elongasi antara dua peristiwa (bulan baru <-> purnama).
+#     Fase bulan sama untuk semua stasiun (geosentris), jadi satu perhitungan melayani semua.
+# =========================================================================
+SINODIK_HARI = 29.530588861
+DELTA_T_DETIK = 69.0                 # TT - UT, perkiraan untuk 2026
+UTC_OFFSET_WIB = timedelta(hours=7)
+NAMA_FASE_ID = ["Bulan Baru", "Sabit Awal", "Kuartal Pertama", "Cembung Awal",
+                "Purnama", "Cembung Akhir", "Kuartal Akhir", "Sabit Akhir"]
+EPOCH_UNIX = datetime(1970, 1, 1)
+
+
+def _syzygy_ut(k: float) -> datetime:
+    """Waktu (UT, naive) bulan baru (k bulat) atau purnama (k + 0.5)."""
+    T = k / 1236.85
+    jde = (2451550.09766 + 29.530588861 * k + 0.00015437 * T**2
+           - 0.000000150 * T**3 + 0.00000000073 * T**4)
+    E = 1 - 0.002516 * T - 0.0000074 * T**2
+    r = math.radians
+    M = r(2.5534 + 29.10535670 * k - 0.0000014 * T**2 - 0.00000011 * T**3)
+    Mp = r(201.5643 + 385.81693528 * k + 0.0107582 * T**2 + 0.00001238 * T**3 - 0.000000058 * T**4)
+    F = r(160.7108 + 390.67050284 * k - 0.0016118 * T**2 - 0.00000227 * T**3 + 0.000000011 * T**4)
+    Om = r(124.7746 - 1.56375588 * k + 0.0020672 * T**2 + 0.00000215 * T**3)
+    full = abs((k % 1) - 0.5) < 1e-6
+    s = math.sin
+    corr = (
+        (-0.40614 if full else -0.40720) * s(Mp)
+        + (0.17302 if full else 0.17241) * E * s(M)
+        + (0.01614 if full else 0.01608) * s(2 * Mp)
+        + (0.01043 if full else 0.01039) * s(2 * F)
+        + (0.00734 if full else 0.00739) * E * s(Mp - M)
+        + (-0.00515 if full else -0.00514) * E * s(Mp + M)
+        + (0.00209 if full else 0.00208) * E * E * s(2 * M)
+        - 0.00111 * s(Mp - 2 * F) - 0.00057 * s(Mp + 2 * F)
+        + 0.00056 * E * s(2 * Mp + M) - 0.00042 * s(3 * Mp)
+        + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F)
+        - 0.00024 * E * s(2 * Mp - M) - 0.00017 * s(Om)
+        - 0.00007 * s(Mp + 2 * M) + 0.00004 * s(2 * Mp - 2 * F)
+        + 0.00004 * s(3 * M) + 0.00003 * s(Mp + M - 2 * F)
+        + 0.00003 * s(2 * Mp + 2 * F) - 0.00003 * s(Mp + M + 2 * F)
+        + 0.00003 * s(Mp - M + 2 * F) - 0.00002 * s(Mp - M - 2 * F)
+        - 0.00002 * s(3 * Mp + M) + 0.00002 * s(4 * Mp)
+    )
+    jd_ut = jde + corr - DELTA_T_DETIK / 86400
+    return EPOCH_UNIX + timedelta(days=jd_ut - 2440587.5)
+
+
+def _syzygies(utc_from: datetime, utc_to: datetime) -> list[tuple[datetime, str]]:
+    """Semua bulan baru/purnama pada [utc_from - 40 hari, utc_to + 40 hari], urut waktu."""
+    def k_of(dt: datetime) -> int:
+        yr = dt.year + (dt.timetuple().tm_yday - 1) / 365.25
+        return math.floor((yr - 2000) * 12.3685)
+    out = []
+    for kk in range(k_of(utc_from) - 3, k_of(utc_to) + 4):
+        out.append((_syzygy_ut(kk), "new"))
+        out.append((_syzygy_ut(kk + 0.5), "full"))
+    return sorted(out)
+
+
+def _elongation(utc: datetime) -> float:
+    """Elongasi bulan-matahari (derajat, 0 = bulan baru, 180 = purnama). Suku utama Meeus bab 47."""
+    jde = 2440587.5 + (utc - EPOCH_UNIX).total_seconds() / 86400 + DELTA_T_DETIK / 86400
+    T = (jde - 2451545.0) / 36525
+    r = math.radians
+    D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T**2 + T**3 / 545868
+    M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T**2
+    Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T**2 + T**3 / 69699
+    F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T**2
+    e = (D + 6.288774 * math.sin(r(Mp)) + 1.274027 * math.sin(r(2 * D - Mp))
+         + 0.658314 * math.sin(r(2 * D)) + 0.213618 * math.sin(r(2 * Mp))
+         - 2.099718 * math.sin(r(M)) - 0.114332 * math.sin(r(2 * F))
+         - 0.019993 * math.sin(r(2 * M)))
+    return e % 360
+
+
+def moon_events(start_wib: datetime, end_wib: datetime) -> list[tuple[datetime, str]]:
+    """Bulan baru / purnama yang jatuh dalam rentang (waktu WIB)."""
+    ev = _syzygies(start_wib - UTC_OFFSET_WIB, end_wib - UTC_OFFSET_WIB)
+    return [(t + UTC_OFFSET_WIB, kind) for t, kind in ev if start_wib <= t + UTC_OFFSET_WIB <= end_wib]
+
+
+def moon_info(now_wib: datetime) -> dict:
+    utc = now_wib - UTC_OFFSET_WIB
+    ev = _syzygies(utc, utc)
+    elong = _elongation(utc)                                        # 0 = baru, 180 = purnama
+    illum = (1 - math.cos(math.radians(elong))) / 2
+    prev_new = max(e[0] for e in ev if e[1] == "new" and e[0] <= utc)
+    next_new = min(e[0] for e in ev if e[1] == "new" and e[0] > utc)
+    next_full = min(e[0] for e in ev if e[1] == "full" and e[0] > utc)
+
+    sektor = int(((elong + 22.5) % 360) // 45)                      # 0..7 -> NAMA_FASE_ID
+    # "Bulan Baru"/"Purnama" hanya dalam +-0.75 hari dari peristiwanya, selain itu sabit/cembung
+    jarak_sy = min(abs((utc - e[0]).total_seconds()) for e in ev) / 86400
+    if sektor in (0, 4) and jarak_sy > 0.75:
+        sektor = {0: (1 if elong < 180 else 7), 4: (3 if elong < 180 else 5)}[sektor]
+    d = min(elong % 180, 180 - elong % 180)                          # jarak sudut ke baru/purnama
+    q = abs((elong % 180) - 90)                                      # jarak sudut ke kuartal
+    if d <= 24:
+        tide, tide_key = "Pasang purnama (spring)", "spring"
+    elif q <= 24:
+        tide, tide_key = "Pasang perbani (neap)", "neap"
+    else:
+        tide, tide_key = "Transisi spring dan neap", "mid"
+    return {
+        "elong": elong, "illum": illum, "waxing": elong < 180,
+        "nama": NAMA_FASE_ID[sektor], "umur": (utc - prev_new).total_seconds() / 86400,
+        "next_new": next_new + UTC_OFFSET_WIB, "next_full": next_full + UTC_OFFSET_WIB,
+        "tide": tide, "tide_key": tide_key,
+    }
+
+
+def moon_disc_html(info: dict) -> str:
+    f = info["illum"]
+    lebar = abs(1 - 2 * f) * 100
+    sisi = "right" if info["waxing"] else "left"
+    warna_term = "#16293F" if f < 0.5 else "#E8EEF5"
+    return (f'<div class="moon"><div class="moon__half" style="{sisi}:0"></div>'
+            f'<div class="moon__term" style="width:{lebar:.1f}%;background:{warna_term}"></div></div>')
+
+
+def render_moon_card(now: datetime) -> None:
+    mi = moon_info(now)
+    chip_css = {"spring": "background:rgba(251,191,36,.16);color:#FCD34D",
+                "neap": "background:rgba(56,189,248,.14);color:#7DD3FC",
+                "mid": "background:rgba(147,169,193,.14);color:#93A9C1"}[mi["tide_key"]]
+    html('<div class="rh" style="margin:2px 0 0 2px">Fase bulan</div>')
+    html(
+        f"""
+        <div class="moonc">
+          <div class="moonc__top">{moon_disc_html(mi)}
+            <div><div class="moonc__n">{mi['nama']}</div>
+            <div class="moonc__s">Iluminasi {mi['illum'] * 100:.0f}%, umur {mi['umur']:.1f} hari</div></div></div>
+          <div class="moonc__tide" style="{chip_css}">{mi['tide']}</div>
+          <div class="moonc__nx"><span>Bulan baru<br><b>{mi['next_new']:%d} {BULAN_SINGKAT[mi['next_new'].month - 1]}, {mi['next_new']:%H:%M}</b></span>
+          <span>Purnama<br><b>{mi['next_full']:%d} {BULAN_SINGKAT[mi['next_full'].month - 1]}, {mi['next_full']:%H:%M}</b></span></div>
+        </div>
+        """
+    )
+
+
+# =========================================================================
 # 4. DATA LOADING
 # =========================================================================
 @dataclass
@@ -461,7 +617,7 @@ def render_sidebar_top(sekarang: datetime, now: datetime) -> tuple[Station, date
     with st.sidebar:
         logo = logo_b64()
         mark = f'<img src="data:image/png;base64,{logo}" alt="BMKG">' if logo else "🌊"
-        html(f'<div class="rb"><div class="rm">{mark}</div><div class="rt">BMKG<br>Stasiun Meteorologi Maritim Tanjung Priok</div></div>')
+        html(f'<div class="rb"><div class="rm">{mark}</div><div class="rt">BMKG<br>Pasut Maritim</div></div>')
 
         key = st.selectbox("Pilih stasiun", list(STATIONS), format_func=lambda k: STATIONS[k].nama,
                            label_visibility="collapsed")
@@ -829,6 +985,14 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
                     textfont=dict(size=11, color=color), showlegend=False, hoverinfo="skip",
                 ))
 
+    # Penanda bulan baru / purnama (pemicu pasang purnama/spring)
+    for t_ev, kind in moon_events(t_start, t_end):
+        fig.add_shape(type="line", x0=t_ev, x1=t_ev, y0=0, y1=1, yref="paper",
+                      line=dict(color=COLORS["muted"], width=1, dash="dot"))
+        fig.add_annotation(x=t_ev, y=0, yref="paper", showarrow=False, xanchor="left", yanchor="bottom",
+                           xshift=4, text=("🌑 Bulan Baru" if kind == "new" else "🌕 Purnama"),
+                           font=dict(size=11, color=COLORS["muted"]))
+
     if t_start <= now <= t_end:
         fig.add_shape(type="line", x0=now, x1=now, y0=0, y1=1, yref="paper",
                       line=dict(color=COLORS["text"], width=1.5, dash="dash"))
@@ -984,6 +1148,7 @@ def main() -> None:
         with c_chart:
             chart_card()
         with c_peaks:
+            render_moon_card(now)
             render_next_peaks(stn, df_pred, col_t, col_v, now)
     else:
         chart_card()

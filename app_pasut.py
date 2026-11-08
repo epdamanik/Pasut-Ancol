@@ -855,7 +855,7 @@ def render_sidebar_top(sekarang: datetime, now: datetime) -> tuple[Station, date
     with st.sidebar:
         logo = logo_b64()
         mark = f'<img src="data:image/png;base64,{logo}" alt="BMKG">' if logo else "🌊"
-        html(f'<div class="rb"><div class="rm">{mark}</div><div class="rt">BMKG<br>Pasut Maritim</div></div>')
+        html(f'<div class="rb"><div class="rm">{mark}</div><div class="rt">BMKG<br>Stasiun Meteorologi Maritim Tanjung Priok</div></div>')
 
         key = st.selectbox("Pilih stasiun", list(STATIONS), format_func=lambda k: STATIONS[k].nama,
                            label_visibility="collapsed")

@@ -51,12 +51,13 @@ JUMLAH_PUNCAK = 4           # jumlah kartu "puncak prediksi berikutnya"
 
 # Efek air pada garis observasi (hanya sumber yang key-nya terdaftar di sini).
 # Warna isian sengaja biru (bukan warna garis) supaya terbaca sebagai air; identitas sumber tetap di garis + legenda.
-WATER_EFFECT_KEYS = ("bpbd",)       # Pasar Ikan
+WATER_EFFECT_ALL = True            # True = semua sumber observasi dapat efek air yang sama
+WATER_EFFECT_KEYS = ("bpbd", "pushidrosal")   # dipakai bila WATER_EFFECT_ALL = False
 WATER_COLOR = (56, 189, 248)        # RGB cyan laut
 WATER_DEEP_COLOR = (14, 90, 170)    # RGB biru dalam (bagian tengah gradasi)
-WATER_FILL_TOP_ALPHA = 0.75         # kepekatan isian tepat di bawah garis
-WATER_FILL_MID_ALPHA = 0.4         # kepekatan di tengah kolom air
-WATER_FILL_BOTTOM_ALPHA = 0.2       # kepekatan di dasar grafik
+WATER_FILL_TOP_ALPHA = 0.32         # kepekatan isian tepat di bawah garis
+WATER_FILL_MID_ALPHA = 0.12         # kepekatan di tengah kolom air
+WATER_FILL_BOTTOM_ALPHA = 0.0       # kepekatan di dasar grafik
 WATER_SURFACE_ALPHA = 0.14          # kilau tipis di permukaan (garis putih-cyan)
 WATER_SURFACE_WIDTH = 6             # px
 
@@ -1260,7 +1261,7 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
 
     gapped = [(src, break_gaps(dh, stn.gap_min)) for src, dh in obs_series]
     for src, dg in gapped:                       # isian air dulu (lapisan paling bawah)
-        if src.key in WATER_EFFECT_KEYS:
+        if WATER_EFFECT_ALL or src.key in WATER_EFFECT_KEYS:
             add_water_fill(fig, dg, y_lo)
     for src, dg in gapped:                       # lalu semua garis observasi di atasnya
         add_obs_line(fig, src, dg)

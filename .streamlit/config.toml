@@ -1,0 +1,11 @@
+[theme]
+base = "dark"
+primaryColor = "#38BDF8"
+backgroundColor = "#08182A"
+secondaryBackgroundColor = "#0E2238"
+textColor = "#E6EEF7"
+font = "sans serif"
+
+[client]
+# Sembunyikan Share / edit / GitHub / menu untuk pengunjung
+toolbarMode = "viewer"

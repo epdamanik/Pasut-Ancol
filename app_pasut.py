@@ -88,7 +88,7 @@ STATIONS: dict[str, Station] = {
     "priok": Station(
         key="priok",
         nama="Tanjung Priok",
-        judul="Water Level Monitoring, Teluk Jakarta",
+        judul="Water Level Monitoring",
         prediksi_candidates=("prediksi_pasut_ancol_2026_FINAL_WIB.xlsx",),
         obs=(
             ObsSource("aws", "AWS Tj. Priok", "AWS", "history_aws_priok.csv", "#A78BFA", "AWS.csv"),
@@ -102,8 +102,8 @@ STATIONS: dict[str, Station] = {
     ),
     "cirebon": Station(
         key="cirebon",
-        nama="Telemetri PUSHIDROSAL",
-        judul="Water Level Monitoring, Cirebon",
+        nama="Cirebon",
+        judul="Water Level Monitoring",
         prediksi_candidates=(
             "data/cirebon/prediksi_pasut_cirebon_2026.xlsx",
             "prediksi_pasut_cirebon_2026.xlsx",

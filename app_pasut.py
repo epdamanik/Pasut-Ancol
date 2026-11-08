@@ -54,9 +54,9 @@ JUMLAH_PUNCAK = 4           # jumlah kartu "puncak prediksi berikutnya"
 WATER_EFFECT_KEYS = ("bpbd",)       # Pasar Ikan
 WATER_COLOR = (56, 189, 248)        # RGB cyan laut
 WATER_DEEP_COLOR = (14, 90, 170)    # RGB biru dalam (bagian tengah gradasi)
-WATER_FILL_TOP_ALPHA = 0.6         # kepekatan isian tepat di bawah garis
-WATER_FILL_MID_ALPHA = 0.3         # kepekatan di tengah kolom air
-WATER_FILL_BOTTOM_ALPHA = 0.15       # kepekatan di dasar grafik
+WATER_FILL_TOP_ALPHA = 0.75         # kepekatan isian tepat di bawah garis
+WATER_FILL_MID_ALPHA = 0.4         # kepekatan di tengah kolom air
+WATER_FILL_BOTTOM_ALPHA = 0.2       # kepekatan di dasar grafik
 WATER_SURFACE_ALPHA = 0.14          # kilau tipis di permukaan (garis putih-cyan)
 WATER_SURFACE_WIDTH = 6             # px
 

@@ -163,8 +163,10 @@ CSS = """
   visibility:visible!important}
 [data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]{
   color:var(--text)}
-.block-container{max-width:none;padding:2.6rem 1.4rem .6rem}
+.block-container{max-width:none;padding:1.8rem 1.4rem .6rem}
 [data-testid="stVerticalBlock"]{gap:.55rem}
+/* Streamlit memberi margin-bottom negatif pada markdown: hapus agar blok HTML tidak saling menimpa */
+[data-testid="stMarkdown"],[data-testid="stMarkdownContainer"],.stMarkdown{margin-bottom:0!important}
 .stApp label,.stApp [data-testid="stWidgetLabel"] p{color:var(--muted)}
 
 /* Sidebar */
@@ -174,7 +176,7 @@ CSS = """
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.4rem}
 .rb{display:flex;gap:11px;align-items:center;margin:0 0 6px}
 .rm{width:40px;height:40px;border-radius:9px;background:#fff;display:grid;place-items:center;flex:none}
-.rm img{width:30px;height:auto}
+.rm img{max-width:32px;max-height:32px;width:auto;height:auto;object-fit:contain}
 .rt{font:600 15px/1.2 'Barlow Semi Condensed',sans-serif;color:var(--text)}
 .rh{font:600 12px 'Barlow',sans-serif;color:var(--muted);margin:8px 0 2px 2px;letter-spacing:.03em;text-transform:uppercase}
 .stn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:8px 12px}
@@ -210,21 +212,22 @@ CSS = """
 @media (prefers-reduced-motion:reduce){.live{animation:none}}
 
 /* Hero (satu baris): mistar | pembacaan | kartu */
-.hero{display:grid;grid-template-columns:150px minmax(280px,1fr) minmax(310px,1.3fr);gap:22px;align-items:center;
+.hero{display:grid;grid-template-columns:196px minmax(250px,.85fr) minmax(340px,1.45fr);gap:22px;align-items:center;
   background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 20px}
-.staff{position:relative;width:150px;height:196px}
+.staff{position:relative;width:196px;height:196px}
 .staff__in{position:absolute;left:0;right:0;top:9px;bottom:9px}
 .staff__bar{position:absolute;left:58px;width:26px;top:0;bottom:0;border-radius:4px;background:#183049;overflow:hidden}
 .staff__z{position:absolute;left:0;right:0}
 .staff__tick{position:absolute;left:0;width:50px;text-align:right;font-size:11px;color:var(--muted);transform:translateY(-50%)}
-.staff__thr{position:absolute;left:92px;font-size:11px;font-weight:600;white-space:nowrap;transform:translateY(-50%)}
+.staff__thr{position:absolute;left:90px;font-size:11px;font-weight:600;white-space:nowrap;transform:translateY(-50%);
+  background:var(--panel);padding:0 3px;z-index:2}
 .staff__pred{position:absolute;left:54px;width:36px;border-top:2px dashed var(--text)}
 .staff__plab{position:absolute;left:94px;font-size:11px;font-weight:600;color:var(--text);transform:translateY(-50%)}
 .staff__mk{position:absolute;border-radius:50%;transform:translate(-50%,-50%);box-sizing:border-box}
 .rd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0}
 .rl{font-size:13px;color:var(--muted)}
-.big{font:700 72px/0.95 'Barlow Semi Condensed',sans-serif;letter-spacing:-.01em;color:var(--text)}
-.big small{font:500 22px 'Barlow',sans-serif;color:var(--muted);margin-left:6px;letter-spacing:0}
+.big{font:700 54px/1 'Barlow Semi Condensed',sans-serif;letter-spacing:-.01em;color:var(--text)}
+.big small{font:500 20px 'Barlow',sans-serif;color:var(--muted);margin-left:6px;letter-spacing:0}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .bd{background:var(--lv);color:var(--lvi);font:700 14px 'Barlow Semi Condensed',sans-serif;letter-spacing:.06em;padding:5px 11px;border-radius:5px}
 .dl{font-weight:600;font-size:13px}
@@ -270,11 +273,11 @@ CSS = """
 .acm--empty{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 
 @media (max-width:1200px){
-  .hero{grid-template-columns:150px 1fr}.tiles{grid-column:1 / -1}
+  .hero{grid-template-columns:196px 1fr}.tiles{grid-column:1 / -1}
 }
 @media (max-width:900px){
-  .hero{grid-template-columns:1fr}.staff{margin:0 auto}.big{font-size:60px}.tiles{grid-column:auto}
-  .block-container{padding:2.6rem 1rem 1rem}.mt{font-size:21px}
+  .hero{grid-template-columns:1fr}.staff{margin:0 auto}.big{font-size:48px}.tiles{grid-column:auto}
+  .block-container{padding:1.8rem 1rem 1rem}.mt{font-size:21px}
 }
 """
 
@@ -623,8 +626,12 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
     )
     pred = ""
     if h_now is not None:
-        pred = (f'<div class="staff__pred" style="top:{top(h_now):.1f}%"></div>'
-                f'<div class="staff__plab" style="top:{top(h_now):.1f}%">Prediksi</div>')
+        tp = top(h_now)
+        # Bila dekat dengan label ambang, label "Prediksi" dipindah ke kolom kanan (garis diperpanjang)
+        collide = any(abs(tp - z) < 9 for z in (z_w, z_a))
+        line_w, lab_x = (96, 154) if collide else (36, 94)
+        pred = (f'<div class="staff__pred" style="top:{tp:.1f}%;width:{line_w}px"></div>'
+                f'<div class="staff__plab" style="top:{tp:.1f}%;left:{lab_x}px">Prediksi</div>')
     mk = ""
     for i, (val, color) in enumerate(marks):
         size = 14 if i == 0 else 20 + 6 * (i - 1)
@@ -738,8 +745,8 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
             <div class="big">{big}<small>m</small></div>
             <div class="row"><span class="bd" style="{lv_vars(level)}">{LEVELS[level]['label']}</span>{delta}{meta}</div>
             <div class="pot">{msg}</div>
-            <div class="tiles">{tiles}</div>
           </div>
+          <div class="tiles">{tiles}</div>
         </div>
         """
     )

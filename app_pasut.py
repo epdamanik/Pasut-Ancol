@@ -70,11 +70,13 @@ WATER_RIPPLE_ALPHA = 0.45           # kepekatan kilau yang mengalir
 # Kilau berlapis di dalam air: (selisih turun dari permukaan [m], kepekatan, pola putus, pengali periode, arah +1/-1).
 # Hanya dekorasi: kurvanya sama dengan observasi tapi digeser ke bawah, tanpa hover. Kosongkan tuple untuk mematikan.
 WATER_LAYER_WAVE = 0.012             # amplitudo riak sinus pada lapisan dekorasi [m]
-WATER_LAYERS = (
-    (0.08, 0.26, "14 50 6 36 20 70", 1.3, 1),
-    (0.16, 0.16, "8 40 18 56 6 48", 1.7, -1),
-    (0.24, 0.09, "20 60 10 44", 2.2, 1),
-)
+WATER_LAYERS = ()                   # kosong = tanpa kilau berlapis (mode sederhana)
+# Contoh isi bila ingin diaktifkan lagi:
+# WATER_LAYERS = (
+#     (0.08, 0.26, "14 50 6 36 20 70", 1.3, 1),
+#     (0.16, 0.16, "8 40 18 56 6 48", 1.7, -1),
+#     (0.24, 0.09, "20 60 10 44", 2.2, 1),
+# )
 
 # Kolom yang dikenali pada berkas prediksi (sama seperti versi sebelumnya)
 KOLOM_WAKTU_PREDIKSI = ["tanggal_prediksi", "Waktu_WIB", "Waktu"]
@@ -1282,7 +1284,7 @@ def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float, key: str = 
             showlegend=False, hoverinfo="skip",
         ))
         # Kilau berlapis di dalam air: kurva yang sama digeser turun, makin dalam makin pudar
-        smooth = _smooth_decor(dg)
+        smooth = _smooth_decor(dg) if WATER_LAYERS else dg["nilai"]
         hrs = np.asarray((pd.DatetimeIndex(dg["waktu"]) - pd.Timestamp("2000-01-01")).total_seconds()) / 3600
         for i, (off, alpha, _dash, _mult, _dirn) in enumerate(WATER_LAYERS):
             ripple = WATER_LAYER_WAVE * np.sin(2 * np.pi * hrs / (2.0 + 0.8 * i) + 1.7 * i)

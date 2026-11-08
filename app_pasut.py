@@ -302,13 +302,35 @@ CSS = """
 @keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.1)}}
 @media (prefers-reduced-motion:reduce){.moon,.moon__dark,.moon__lit{animation:none}}
 
-@media (max-width:1700px){
+/* Siklus pasang 15 hari (di samping fase bulan) */
+.cy{flex:1 1 300px;min-width:280px;max-width:560px;align-self:stretch;display:flex;flex-direction:column;
+  justify-content:center;gap:3px;border-left:1px solid var(--line);padding-left:26px}
+.cy__h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:600 12px 'Barlow',sans-serif;
+  color:var(--muted);letter-spacing:.03em;text-transform:uppercase}
+.cy__h small{font:500 12px 'Barlow',sans-serif;color:var(--text);text-transform:none;letter-spacing:0}
+.cy__row{display:flex;gap:4px}
+.cy__row>div{flex:1;text-align:center;min-width:0}
+.cy__m{height:14px;font-size:11px;line-height:14px}
+.cy__plot{position:relative;height:46px}
+.cy__cols{position:absolute;inset:0;display:flex;gap:4px;align-items:flex-end}
+.cy__cols>div{flex:1;min-width:0;border-radius:3px 3px 0 0}
+.cy__cols .past{opacity:.45}
+.cy__cols .now{box-shadow:0 0 0 1.5px var(--text)}
+.cy__ln{position:absolute;left:0;right:0;border-top:1px dashed;opacity:.85;pointer-events:none}
+.cy__d{font-size:11px;color:var(--muted)}
+.cy__d.on{color:var(--text);font-weight:700}
+.cy__x{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:2px}
+.cy__x b{color:var(--text);font-weight:600}
+.cy__x span{white-space:nowrap}
+
+@media (max-width:2100px){
   .hero{grid-template-columns:196px 1fr}
   .tiles{grid-column:1 / -1;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 }
 @media (max-width:900px){
   .hero{grid-template-columns:1fr}.staff{margin:0 auto}.big{font-size:48px}.tiles{grid-column:auto}
   .block-container{padding:1.8rem 1rem 1rem}.mt{font-size:21px}
+  .cy{border-left:0;padding-left:0;max-width:none}
 }
 """
 
@@ -818,6 +840,95 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
             f'<div class="staff__bar">{zones}</div>{ticks}{labels}{pred}{mk}</div></div>')
 
 
+# =========================================================================
+# 7b. PANEL SIKLUS PASANG 15 HARI (murni tampilan: berkas prediksi + fase bulan lokal)
+#     Bar = puncak prediksi harian, penanda bulan baru/purnama di atasnya, sehingga
+#     hubungan siklus spring-neap dengan fase bulan terlihat langsung.
+# =========================================================================
+CYCLE_DAYS_BEFORE = 3
+CYCLE_DAYS_AFTER = 11
+
+
+def tide_extremes(df: pd.DataFrame, col_t: str, col_v: str, day: date) -> list[tuple[datetime, float, str]]:
+    """Pasang tinggi (H) dan surut (L) pada satu hari, dari ekstrem lokal deret prediksi."""
+    d = df[df[col_t].dt.date == day]
+    if len(d) < 3:
+        return []
+    v, t = d[col_v].to_numpy(), d[col_t].to_numpy()
+    out = []
+    for i in range(1, len(v) - 1):
+        if v[i] > v[i - 1] and v[i] >= v[i + 1]:
+            out.append((pd.Timestamp(t[i]).to_pydatetime(), float(v[i]), "H"))
+        elif v[i] < v[i - 1] and v[i] <= v[i + 1]:
+            out.append((pd.Timestamp(t[i]).to_pydatetime(), float(v[i]), "L"))
+    return out
+
+
+def tide_cycle_html(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optional[str],
+                    col_v: Optional[str], now: datetime) -> str:
+    if df_pred is None or df_pred.empty:
+        return ""
+    d0 = now.date()
+    days = [d0 + timedelta(days=k) for k in range(-CYCLE_DAYS_BEFORE, CYCLE_DAYS_AFTER + 1)]
+    daily = df_pred.groupby(df_pred[col_t].dt.date)[col_v].agg(["max", "min"])
+    rows = [(d, float(daily.loc[d, "max"]), float(daily.loc[d, "min"])) if d in daily.index else (d, None, None)
+            for d in days]
+    maxes = [r[1] for r in rows if r[1] is not None]
+    if not maxes:
+        return ""
+
+    # Skala bar tidak dimulai dari nol agar selisih spring-neap terlihat; nilai pasti ada di tooltip
+    vmin, vmax = min(maxes), max(maxes)
+    span = max(vmax - vmin, 0.2)
+    lo, hi = vmin - 0.6 * span, vmax + 0.1 * span
+
+    def pct(v: float) -> float:
+        return max(0.0, min(100.0, (v - lo) / (hi - lo) * 100))
+
+    # Penanda bulan baru / purnama per tanggal
+    ev = {}
+    for t_ev, kind in moon_events(datetime.combine(days[0], datetime.min.time()),
+                                  datetime.combine(days[-1], datetime.max.time())):
+        ev[t_ev.date()] = "🌑" if kind == "new" else "🌕"
+
+    moons = bars = labels = ""
+    for d, mx, mn in rows:
+        cls = "past" if d < d0 else ("now" if d == d0 else "")
+        moons += f'<div class="cy__m">{ev.get(d, "")}</div>'
+        if mx is None:
+            bars += "<div></div>"
+        else:
+            lvl = classify(mx, stn)
+            color = COLORS["sea"] if lvl == "aman" else LEVELS[lvl]["color"]
+            bars += (f'<div class="{cls}" title="{d.day:02d} {BULAN_SINGKAT[d.month - 1]}: '
+                     f'maks {mx:.2f} m, min {mn:.2f} m, rentang {mx - mn:.2f} m" '
+                     f'style="height:{pct(mx):.1f}%;background:{color}"></div>')
+        labels += f'<div class="cy__d{" on" if d == d0 else ""}">{d.day}</div>'
+
+    lines = ""
+    for thr, key in [(stn.thr_waspada, "waspada"), (stn.thr_awas, "awas")]:
+        if lo <= thr <= hi:
+            lines += f'<div class="cy__ln" style="bottom:{pct(thr):.1f}%;color:{LEVELS[key]["color"]}"></div>'
+
+    top = max((r for r in rows if r[1] is not None), key=lambda r: r[1])
+    ext = tide_extremes(df_pred, col_t, col_v, d0)[:4]
+    ext_html = "".join(
+        f'<span style="color:{COLORS["hi"] if k == "H" else COLORS["lo"]}">'
+        f'{"▲" if k == "H" else "▼"} <b>{t:%H:%M}</b> {v:.2f}</span>' for t, v, k in ext
+    )
+    ext_row = f'<div class="cy__x"><span>Hari ini</span>{ext_html}</div>' if ext_html else ""
+
+    return (
+        f'<div class="cy">'
+        f'<div class="cy__h"><span>Siklus pasang 15 hari</span>'
+        f'<small>Tertinggi {top[0].day:02d} {BULAN_SINGKAT[top[0].month - 1]}, {top[1]:.2f} m</small></div>'
+        f'<div class="cy__row">{moons}</div>'
+        f'<div class="cy__plot"><div class="cy__cols">{bars}</div>{lines}</div>'
+        f'<div class="cy__row">{labels}</div>'
+        f'{ext_row}</div>'
+    )
+
+
 def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
                 df_pred: Optional[pd.DataFrame], col_t: Optional[str], col_v: Optional[str]) -> str:
     """Render panel utama. Mengembalikan level status saat ini (untuk audio)."""
@@ -921,6 +1032,7 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
             <div class="rd__top">
               <div><div class="rl">{label}</div><div class="big">{big}<small>m</small></div></div>
               {moon_widget_html(now)}
+              {tide_cycle_html(stn, df_pred, col_t, col_v, now)}
             </div>
             <div class="row"><span class="bd" style="{lv_vars(level)}">{LEVELS[level]['label']}</span>{delta}{meta}</div>
             <div class="pot">{msg}</div>

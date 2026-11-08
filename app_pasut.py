@@ -302,26 +302,27 @@ CSS = """
 @keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.1)}}
 @media (prefers-reduced-motion:reduce){.moon,.moon__dark,.moon__lit{animation:none}}
 
-/* Siklus pasang 15 hari (di samping fase bulan) */
-.cy{flex:1 1 300px;min-width:280px;max-width:560px;align-self:stretch;display:flex;flex-direction:column;
-  justify-content:center;gap:3px;border-left:1px solid var(--line);padding-left:26px}
-.cy__h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:600 12px 'Barlow',sans-serif;
+/* Faktor astronomis (di samping fase bulan) */
+.as{flex:1 1 340px;min-width:320px;max-width:600px;align-self:stretch;display:flex;flex-direction:column;
+  justify-content:center;gap:5px;border-left:1px solid var(--line);padding-left:26px}
+.as__h{display:flex;justify-content:space-between;align-items:center;gap:8px;font:600 12px 'Barlow',sans-serif;
   color:var(--muted);letter-spacing:.03em;text-transform:uppercase}
-.cy__h small{font:500 12px 'Barlow',sans-serif;color:var(--text);text-transform:none;letter-spacing:0}
-.cy__row{display:flex;gap:4px}
-.cy__row>div{flex:1;text-align:center;min-width:0}
-.cy__m{height:14px;font-size:11px;line-height:14px}
-.cy__plot{position:relative;height:46px}
-.cy__cols{position:absolute;inset:0;display:flex;gap:4px;align-items:flex-end}
-.cy__cols>div{flex:1;min-width:0;border-radius:3px 3px 0 0}
-.cy__cols .past{opacity:.45}
-.cy__cols .now{box-shadow:0 0 0 1.5px var(--text)}
-.cy__ln{position:absolute;left:0;right:0;border-top:1px dashed;opacity:.85;pointer-events:none}
-.cy__d{font-size:11px;color:var(--muted)}
-.cy__d.on{color:var(--text);font-weight:700}
-.cy__x{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:2px}
-.cy__x b{color:var(--text);font-weight:600}
-.cy__x span{white-space:nowrap}
+.as__chip{font:700 11px 'Barlow',sans-serif;letter-spacing:.04em;padding:2px 8px;border-radius:5px;
+  background:rgba(251,191,36,.16);color:#FCD34D;text-transform:none}
+.as__d{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.as__v{font:600 26px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text);white-space:nowrap}
+.as__v small{font:500 12px 'Barlow',sans-serif;color:var(--muted);margin-left:4px}
+.as__t{font-size:12px;color:var(--muted)}
+.as__bar{position:relative;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--sea),#2A4666 55%,#516983)}
+.as__bar i{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;background:var(--text);
+  border:2px solid var(--panel);transform:translate(-50%,-50%);box-sizing:border-box}
+.as__ends{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:3px}
+.as__g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:2px}
+.as__c{background:var(--rail);border:1px solid var(--line);border-radius:8px;padding:5px 9px;min-width:0}
+.as__k{font-size:11px;color:var(--muted);white-space:nowrap}
+.as__n{font:600 15px/1.25 'Barlow Semi Condensed',sans-serif;color:var(--text);white-space:nowrap}
+.as__s{font-size:11px;color:var(--muted);line-height:1.3}
+.as__s.w{color:#FCD34D;font-weight:600}
 
 @media (max-width:2100px){
   .hero{grid-template-columns:196px 1fr}
@@ -330,7 +331,7 @@ CSS = """
 @media (max-width:900px){
   .hero{grid-template-columns:1fr}.staff{margin:0 auto}.big{font-size:48px}.tiles{grid-column:auto}
   .block-container{padding:1.8rem 1rem 1rem}.mt{font-size:21px}
-  .cy{border-left:0;padding-left:0;max-width:none}
+  .as{border-left:0;padding-left:0;max-width:none}
 }
 """
 
@@ -565,6 +566,200 @@ def moon_widget_html(now: datetime) -> str:
         f'<div class="mw__tide" style="{chip}">{mi["tide"]}</div>'
         f'<div class="mw__nx">Bulan baru <b>{fmt(mi["next_new"])}</b><br>Purnama <b>{fmt(mi["next_full"])}</b></div>'
         f'</div></div>'
+    )
+
+
+
+# =========================================================================
+# 3c. FAKTOR ASTRONOMIS BULAN (jarak, perigee/apogee, deklinasi), hitungan lokal tanpa API
+#     Suku utama teori ELP-2000/82 versi ringkas Meeus "Astronomical Algorithms" bab 47
+#     (jarak, bujur dan lintang ekliptika bulan), lalu deklinasi dari transformasi ekliptika-ekuator.
+#     Besaran geosentris: sama untuk semua stasiun. Akurasi cukup untuk tampilan operasional
+#     (jarak beberapa puluh km, deklinasi sekitar 0.1 derajat, waktu perigee/apogee dalam hitungan menit).
+# =========================================================================
+MOON_MEAN_KM = 384400.0
+MOON_PERIGEE_MIN_KM = 356400.0     # perigee terdekat yang mungkin
+MOON_APOGEE_MAX_KM = 406700.0      # apogee terjauh yang mungkin
+SPRING_PERIGEE_TOL_HARI = 2.0      # perigee dalam +-2 hari dari bulan baru/purnama = perigean spring
+
+# (D, M, M', F, suku bujur [1e-6 derajat], suku jarak [meter])
+_MOON_LR = [
+    (0, 0, 1, 0, 6288774, -20905355), (2, 0, -1, 0, 1274027, -3699111),
+    (2, 0, 0, 0, 658314, -2955968), (0, 0, 2, 0, 213618, -569925),
+    (0, 1, 0, 0, -185116, 48888), (0, 0, 0, 2, -114332, -3149),
+    (2, 0, -2, 0, 58793, 246158), (2, -1, -1, 0, 57066, -152138),
+    (2, 0, 1, 0, 53322, -170733), (2, -1, 0, 0, 45758, -204586),
+    (0, 1, -1, 0, -40923, -129620), (1, 0, 0, 0, -34720, 108743),
+    (0, 1, 1, 0, -30383, 104755), (2, 0, 0, -2, 15327, 10321),
+    (0, 0, 1, 2, -12528, 0), (0, 0, 1, -2, 10980, 79661),
+    (4, 0, -1, 0, 10675, -34782), (0, 0, 3, 0, 10034, -23210),
+    (4, 0, -2, 0, 8548, -21636), (2, 1, -1, 0, -7888, 24208),
+    (2, 1, 0, 0, -6766, 30824), (1, 0, -1, 0, -5163, -8379),
+    (1, 1, 0, 0, 4987, -16675), (2, -1, 1, 0, 4036, -12831),
+    (2, 0, 2, 0, 3994, -10445), (4, 0, 0, 0, 3861, -11650),
+    (2, 0, -3, 0, 3665, 14403), (0, 1, -2, 0, -2689, -7003),
+]
+# (D, M, M', F, suku lintang [1e-6 derajat])
+_MOON_B = [
+    (0, 0, 0, 1, 5128122), (0, 0, 1, 1, 280602), (0, 0, 1, -1, 277693),
+    (2, 0, 0, -1, 173237), (2, 0, -1, 1, 55413), (2, 0, -1, -1, 46271),
+    (2, 0, 0, 1, 32573), (0, 0, 2, 1, 17198), (2, 0, 1, -1, 9266),
+    (0, 0, 2, -1, 8822), (2, -1, 0, -1, 8216), (2, 0, -2, -1, 4324),
+    (2, 0, 1, 1, 4200), (2, 1, 0, -1, -3359), (2, -1, -1, 1, 2463),
+    (2, -1, 0, 1, 2211), (2, -1, -1, -1, 2065), (0, 1, -1, -1, -1870),
+    (4, 0, -1, -1, 1828), (0, 1, 0, 1, -1794), (0, 0, 0, 3, -1749),
+    (0, 1, -1, 1, -1565), (1, 0, 0, 1, -1491), (0, 1, 1, 1, -1475),
+    (0, 1, 1, -1, -1410), (0, 1, 0, -1, -1344), (1, 0, 0, -1, -1335),
+    (0, 0, 3, 1, 1107),
+]
+
+
+def _moon_args(utc: datetime) -> tuple:
+    jde = 2440587.5 + (utc - EPOCH_UNIX).total_seconds() / 86400 + DELTA_T_DETIK / 86400
+    T = (jde - 2451545.0) / 36525
+    Lp = 218.3164477 + 481267.88123421 * T - 0.0015786 * T**2 + T**3 / 538841 - T**4 / 65194000
+    D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T**2 + T**3 / 545868 - T**4 / 113065000
+    M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T**2 + T**3 / 24490000
+    Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T**2 + T**3 / 69699 - T**4 / 14712000
+    F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T**2 - T**3 / 3526000 + T**4 / 863310000
+    E = 1 - 0.002516 * T - 0.0000074 * T**2
+    return T, Lp, D, M, Mp, F, E
+
+
+def _moon_distance(utc: datetime) -> float:
+    """Jarak pusat bumi ke pusat bulan (km)."""
+    _, _, D, M, Mp, F, E = _moon_args(utc)
+    r = math.radians
+    sr = sum(c * E ** abs(m) * math.cos(r(d * D + m * M + mp * Mp + f * F))
+             for d, m, mp, f, _sl, c in _MOON_LR if c)
+    return 385000.56 + sr / 1000
+
+
+def moon_declination(utc: datetime) -> float:
+    """Deklinasi bulan (derajat, + utara / - selatan)."""
+    T, Lp, D, M, Mp, F, E = _moon_args(utc)
+    r = math.radians
+    A1, A2, A3 = 119.75 + 131.849 * T, 53.09 + 479264.290 * T, 313.45 + 481266.484 * T
+    sl = sum(c * E ** abs(m) * math.sin(r(d * D + m * M + mp * Mp + f * F)) for d, m, mp, f, c, _ in _MOON_LR)
+    sl += 3958 * math.sin(r(A1)) + 1962 * math.sin(r(Lp - F)) + 318 * math.sin(r(A2))
+    sb = sum(c * E ** abs(m) * math.sin(r(d * D + m * M + mp * Mp + f * F)) for d, m, mp, f, c in _MOON_B)
+    sb += (-2235 * math.sin(r(Lp)) + 382 * math.sin(r(A3)) + 175 * math.sin(r(A1 - F))
+           + 175 * math.sin(r(A1 + F)) + 127 * math.sin(r(Lp - Mp)) - 115 * math.sin(r(Lp + Mp)))
+    lon, lat = r((Lp + sl / 1e6) % 360), r(sb / 1e6)
+    eps = r(23.439291 - 0.0130042 * T)
+    return math.degrees(math.asin(math.sin(lat) * math.cos(eps) + math.cos(lat) * math.sin(eps) * math.sin(lon)))
+
+
+def _moon_extreme(utc: datetime, kind: str, direction: int = 1, step_h: int = 6,
+                  max_days: int = 32) -> Optional[tuple[datetime, float]]:
+    """Perigee (kind='min') atau apogee (kind='max') terdekat sesudah (direction=1) / sebelum (-1) `utc`.
+    Pindai kasar tiap `step_h` jam, lalu haluskan dengan pencarian terner. Mengembalikan (waktu UT, jarak km)."""
+    sg = 1.0 if kind == "max" else -1.0
+
+    def f(t: datetime) -> float:
+        return sg * _moon_distance(t)
+
+    h = timedelta(hours=step_h * direction)
+    t0, t1 = utc - h, utc
+    f0, f1 = f(t0), f(t1)
+    for _ in range(int(max_days * 24 / step_h)):
+        t2 = t1 + h
+        f2 = f(t2)
+        if f1 >= f0 and f1 >= f2:
+            a, b = (t0, t2) if direction > 0 else (t2, t0)
+            for _ in range(40):
+                m1, m2 = a + (b - a) / 3, b - (b - a) / 3
+                if f(m1) < f(m2):
+                    a = m1
+                else:
+                    b = m2
+            t = a + (b - a) / 2
+            if (t - utc) * direction >= timedelta(0):
+                return t, _moon_distance(t)
+        t0, f0, t1, f1 = t1, f1, t2, f2
+    return None
+
+
+def moon_astro(now_wib: datetime) -> dict:
+    utc = now_wib - UTC_OFFSET_WIB
+    dist = _moon_distance(utc)
+    mendekat = _moon_distance(utc + timedelta(hours=1)) < dist
+    dec = moon_declination(utc)
+    peri_n, apo_n = _moon_extreme(utc, "min", 1), _moon_extreme(utc, "max", 1)
+    peri_p = _moon_extreme(utc, "min", -1)
+    sy = _syzygies(utc, utc)
+
+    def gap_syzygy(peri: Optional[tuple[datetime, float]]) -> Optional[tuple[float, str]]:
+        """Selisih (hari, + = perigee sesudah syzygy) ke bulan baru/purnama terdekat."""
+        if peri is None:
+            return None
+        ev = min(sy, key=lambda e: abs((e[0] - peri[0]).total_seconds()))
+        return (peri[0] - ev[0]).total_seconds() / 86400, ev[1]
+
+    g_next, g_prev = gap_syzygy(peri_n), gap_syzygy(peri_p)
+    flag_next = g_next is not None and abs(g_next[0]) <= SPRING_PERIGEE_TOL_HARI
+    flag_prev = g_prev is not None and abs(g_prev[0]) <= SPRING_PERIGEE_TOL_HARI
+    # Aktif: perigee yang dekat syzygy akan terjadi dalam 7 hari, atau baru lewat dalam 3 hari
+    aktif = (flag_next and (peri_n[0] - utc) <= timedelta(days=7)) or \
+            (flag_prev and (utc - peri_p[0]) <= timedelta(days=3))
+
+    def wib(x):
+        return None if x is None else (x[0] + UTC_OFFSET_WIB, x[1])
+
+    return {"dist": dist, "mendekat": mendekat, "dec": dec,
+            "peri": wib(peri_n), "apo": wib(apo_n),
+            "gap_peri": g_next if flag_next else None, "pspring": aktif}
+
+
+def astro_panel_html(now: datetime) -> str:
+    a = moon_astro(now)
+
+    def km(v: float) -> str:
+        return f"{round(v, -2):,.0f}".replace(",", "\u00a0")
+
+    def fmt(dt: datetime) -> str:
+        return f"{dt:%d} {BULAN_SINGKAT[dt.month - 1]}, {dt:%H:%M}"
+
+    d = a["dist"]
+    pos = max(0.0, min(100.0, (d - MOON_PERIGEE_MIN_KM) / (MOON_APOGEE_MAX_KM - MOON_PERIGEE_MIN_KM) * 100))
+    tren = "Mendekat" if a["mendekat"] else "Menjauh"
+    chip = ('<span class="as__chip" title="Perigee berdekatan dengan bulan baru/purnama: '
+            'pasang spring cenderung lebih tinggi dari biasanya">Perigean spring</span>') if a["pspring"] else ""
+
+    def cell(key: str, val: str, sub: str, warn: str = "", tip: str = "") -> str:
+        w = f'<div class="as__s w">{warn}</div>' if warn else ""
+        return (f'<div class="as__c" title="{tip}"><div class="as__k">{key}</div><div class="as__n">{val}</div>'
+                f'<div class="as__s">{sub}</div>{w}</div>')
+
+    cells = ""
+    if a["peri"]:
+        warn = ""
+        if a["gap_peri"]:
+            gap, kind = a["gap_peri"]
+            warn = (f'{abs(gap):.1f} hari {"setelah" if gap > 0 else "sebelum"} '
+                    f'{"bulan baru" if kind == "new" else "purnama"}')
+        cells += cell("Perigee berikutnya", fmt(a["peri"][0]), f'{km(a["peri"][1])} km', warn,
+                      "Titik terdekat bulan ke bumi: gaya pasang maksimum")
+    if a["apo"]:
+        cells += cell("Apogee berikutnya", fmt(a["apo"][0]), f'{km(a["apo"][1])} km', "",
+                      "Titik terjauh bulan dari bumi: gaya pasang minimum")
+    dec = a["dec"]
+    ket = ("Ketimpangan harian besar" if abs(dec) >= 18
+           else "Ketimpangan harian kecil" if abs(dec) <= 8 else "Ketimpangan harian sedang")
+    cells += cell("Deklinasi bulan", f'{abs(dec):.1f}° {"U" if dec >= 0 else "S"}', ket, "",
+                  "Makin jauh bulan dari ekuator, makin besar beda dua pasang tinggi dalam sehari "
+                  "(pasang tunggal makin dominan)")
+
+    return (
+        f'<div class="as">'
+        f'<div class="as__h"><span>Faktor astronomis</span>{chip}</div>'
+        f'<div class="as__d"><span class="as__v">{km(d)}<small>km</small></span>'
+        f'<span class="as__t">{tren}, {d / MOON_MEAN_KM * 100:.1f}% jarak rata-rata</span></div>'
+        f'<div><div class="as__bar" title="Jarak bulan saat ini di antara perigee terdekat dan apogee terjauh">'
+        f'<i style="left:{pos:.1f}%"></i></div>'
+        f'<div class="as__ends"><span>Perigee {km(MOON_PERIGEE_MIN_KM)}</span>'
+        f'<span>Apogee {km(MOON_APOGEE_MAX_KM)}</span></div></div>'
+        f'<div class="as__g">{cells}</div></div>'
     )
 
 
@@ -840,95 +1035,6 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
             f'<div class="staff__bar">{zones}</div>{ticks}{labels}{pred}{mk}</div></div>')
 
 
-# =========================================================================
-# 7b. PANEL SIKLUS PASANG 15 HARI (murni tampilan: berkas prediksi + fase bulan lokal)
-#     Bar = puncak prediksi harian, penanda bulan baru/purnama di atasnya, sehingga
-#     hubungan siklus spring-neap dengan fase bulan terlihat langsung.
-# =========================================================================
-CYCLE_DAYS_BEFORE = 3
-CYCLE_DAYS_AFTER = 11
-
-
-def tide_extremes(df: pd.DataFrame, col_t: str, col_v: str, day: date) -> list[tuple[datetime, float, str]]:
-    """Pasang tinggi (H) dan surut (L) pada satu hari, dari ekstrem lokal deret prediksi."""
-    d = df[df[col_t].dt.date == day]
-    if len(d) < 3:
-        return []
-    v, t = d[col_v].to_numpy(), d[col_t].to_numpy()
-    out = []
-    for i in range(1, len(v) - 1):
-        if v[i] > v[i - 1] and v[i] >= v[i + 1]:
-            out.append((pd.Timestamp(t[i]).to_pydatetime(), float(v[i]), "H"))
-        elif v[i] < v[i - 1] and v[i] <= v[i + 1]:
-            out.append((pd.Timestamp(t[i]).to_pydatetime(), float(v[i]), "L"))
-    return out
-
-
-def tide_cycle_html(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optional[str],
-                    col_v: Optional[str], now: datetime) -> str:
-    if df_pred is None or df_pred.empty:
-        return ""
-    d0 = now.date()
-    days = [d0 + timedelta(days=k) for k in range(-CYCLE_DAYS_BEFORE, CYCLE_DAYS_AFTER + 1)]
-    daily = df_pred.groupby(df_pred[col_t].dt.date)[col_v].agg(["max", "min"])
-    rows = [(d, float(daily.loc[d, "max"]), float(daily.loc[d, "min"])) if d in daily.index else (d, None, None)
-            for d in days]
-    maxes = [r[1] for r in rows if r[1] is not None]
-    if not maxes:
-        return ""
-
-    # Skala bar tidak dimulai dari nol agar selisih spring-neap terlihat; nilai pasti ada di tooltip
-    vmin, vmax = min(maxes), max(maxes)
-    span = max(vmax - vmin, 0.2)
-    lo, hi = vmin - 0.6 * span, vmax + 0.1 * span
-
-    def pct(v: float) -> float:
-        return max(0.0, min(100.0, (v - lo) / (hi - lo) * 100))
-
-    # Penanda bulan baru / purnama per tanggal
-    ev = {}
-    for t_ev, kind in moon_events(datetime.combine(days[0], datetime.min.time()),
-                                  datetime.combine(days[-1], datetime.max.time())):
-        ev[t_ev.date()] = "🌑" if kind == "new" else "🌕"
-
-    moons = bars = labels = ""
-    for d, mx, mn in rows:
-        cls = "past" if d < d0 else ("now" if d == d0 else "")
-        moons += f'<div class="cy__m">{ev.get(d, "")}</div>'
-        if mx is None:
-            bars += "<div></div>"
-        else:
-            lvl = classify(mx, stn)
-            color = COLORS["sea"] if lvl == "aman" else LEVELS[lvl]["color"]
-            bars += (f'<div class="{cls}" title="{d.day:02d} {BULAN_SINGKAT[d.month - 1]}: '
-                     f'maks {mx:.2f} m, min {mn:.2f} m, rentang {mx - mn:.2f} m" '
-                     f'style="height:{pct(mx):.1f}%;background:{color}"></div>')
-        labels += f'<div class="cy__d{" on" if d == d0 else ""}">{d.day}</div>'
-
-    lines = ""
-    for thr, key in [(stn.thr_waspada, "waspada"), (stn.thr_awas, "awas")]:
-        if lo <= thr <= hi:
-            lines += f'<div class="cy__ln" style="bottom:{pct(thr):.1f}%;color:{LEVELS[key]["color"]}"></div>'
-
-    top = max((r for r in rows if r[1] is not None), key=lambda r: r[1])
-    ext = tide_extremes(df_pred, col_t, col_v, d0)[:4]
-    ext_html = "".join(
-        f'<span style="color:{COLORS["hi"] if k == "H" else COLORS["lo"]}">'
-        f'{"▲" if k == "H" else "▼"} <b>{t:%H:%M}</b> {v:.2f}</span>' for t, v, k in ext
-    )
-    ext_row = f'<div class="cy__x"><span>Hari ini</span>{ext_html}</div>' if ext_html else ""
-
-    return (
-        f'<div class="cy">'
-        f'<div class="cy__h"><span>Siklus pasang 15 hari</span>'
-        f'<small>Tertinggi {top[0].day:02d} {BULAN_SINGKAT[top[0].month - 1]}, {top[1]:.2f} m</small></div>'
-        f'<div class="cy__row">{moons}</div>'
-        f'<div class="cy__plot"><div class="cy__cols">{bars}</div>{lines}</div>'
-        f'<div class="cy__row">{labels}</div>'
-        f'{ext_row}</div>'
-    )
-
-
 def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
                 df_pred: Optional[pd.DataFrame], col_t: Optional[str], col_v: Optional[str]) -> str:
     """Render panel utama. Mengembalikan level status saat ini (untuk audio)."""
@@ -1032,7 +1138,7 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
             <div class="rd__top">
               <div><div class="rl">{label}</div><div class="big">{big}<small>m</small></div></div>
               {moon_widget_html(now)}
-              {tide_cycle_html(stn, df_pred, col_t, col_v, now)}
+              {astro_panel_html(now)}
             </div>
             <div class="row"><span class="bd" style="{lv_vars(level)}">{LEVELS[level]['label']}</span>{delta}{meta}</div>
             <div class="pot">{msg}</div>

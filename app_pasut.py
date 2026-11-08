@@ -60,8 +60,8 @@ WATER_EFFECT_KEYS = ("bpbd", "pushidrosal")   # dipakai bila WATER_EFFECT_ALL = 
 WATER_COLOR = (56, 189, 248)        # RGB cyan laut
 WATER_DEEP_COLOR = (14, 90, 170)    # RGB biru dalam (bagian tengah gradasi)
 WATER_FILL_TOP_ALPHA = 0.6         # kepekatan isian tepat di bawah garis
-WATER_FILL_MID_ALPHA = 0.35         # kepekatan di tengah kolom air
-WATER_FILL_BOTTOM_ALPHA = 0.2       # kepekatan di dasar grafik
+WATER_FILL_MID_ALPHA = 0.3         # kepekatan di tengah kolom air
+WATER_FILL_BOTTOM_ALPHA = 0.07       # kepekatan di dasar grafik
 WATER_SURFACE_ALPHA = 0.14          # kilau tipis di permukaan (garis putih-cyan)
 WATER_SURFACE_WIDTH = 6             # px
 WATER_ANIMATE = True                # animasi air (CSS): isian "bernapas" + kilau mengalir di permukaan

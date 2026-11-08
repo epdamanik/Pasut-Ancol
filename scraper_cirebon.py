@@ -7,6 +7,14 @@ Setiap run menghasilkan SATU baris: median data di sekitar jam bulat (jendela +-
 Format CSV:
     waktu,nilai
     2026-11-04 21:00:00,1.1386
+
+CATATAN ZONA WAKTU (perbaikan):
+API PUSHIDROSAL mengirim timestamp epoch-ms yang SUDAH berisi jam dinding WIB
+(jam lokal dikodekan seolah-olah UTC, kebiasaan grafik Highcharts). Karena itu epoch dibaca
+sebagai UTC lalu langsung diberi label WIB, TIDAK dikonversi (+7 jam) lagi.
+Versi sebelumnya memakai datetime.fromtimestamp(ts, WIB) sehingga semua waktu
+bergeser +7 jam. Bukti: data lama cocok dengan prediksi pada geseran 0 jam (RMSE ~0.10 m),
+sedangkan baris hasil scraper lama cocok pada geseran -7 jam.
 """
 
 import csv
@@ -30,6 +38,11 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
     "Referer": "https://telemetri.pushidrosal.id/enavigation/chart.php",
 }
+
+
+def epoch_ms_to_wib(ts_ms) -> datetime:
+    """Epoch-ms dari API sudah jam WIB (dikodekan sebagai UTC): ambil jam dindingnya, beri label WIB."""
+    return datetime.fromtimestamp(float(ts_ms) / 1000, timezone.utc).replace(tzinfo=WIB)
 
 
 def get_smoothed_hourly_data():
@@ -75,7 +88,7 @@ def get_smoothed_hourly_data():
     for item in points:
         try:
             ts_raw, val = item[0], item[1]
-            dt_point = datetime.fromtimestamp(ts_raw / 1000, WIB)
+            dt_point = epoch_ms_to_wib(ts_raw)
             val_float = float(val)
         except (TypeError, ValueError, IndexError):
             continue
@@ -125,10 +138,8 @@ def get_smoothed_hourly_data():
                 if not row:
                     continue
                 if len(row) > 2:
-                    existing_rows.append([row[0].strip(), row[1].strip()])
                     needs_rewrite = True
-                else:
-                    existing_rows.append([row[0].strip(), row[1].strip()])
+                existing_rows.append([row[0].strip(), row[1].strip()])
                 existing_timestamps.add(row[0].strip())
 
     if target_timestamp_str in existing_timestamps:

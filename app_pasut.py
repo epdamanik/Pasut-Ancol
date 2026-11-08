@@ -49,12 +49,16 @@ FORECAST_WINDOW_HOURS = 24
 CHART_HEIGHT = 330          # px; naikkan jika layar lebih tinggi, turunkan untuk laptop kecil
 JUMLAH_PUNCAK = 4           # jumlah kartu "puncak prediksi berikutnya"
 
-# Efek air pada garis observasi (hanya sumber yang key-nya terdaftar di sini)
+# Efek air pada garis observasi (hanya sumber yang key-nya terdaftar di sini).
+# Warna isian sengaja biru (bukan warna garis) supaya terbaca sebagai air; identitas sumber tetap di garis + legenda.
 WATER_EFFECT_KEYS = ("bpbd",)       # Pasar Ikan
-WATER_FILL_TOP_ALPHA = 0.55         # kepekatan isian tepat di bawah garis
-WATER_FILL_BOTTOM_ALPHA = 0.02      # kepekatan isian di dasar grafik
-WATER_GLOW_ALPHA = 0.18             # kepekatan glow permukaan
-WATER_GLOW_WIDTH = 9                # px
+WATER_COLOR = (56, 189, 248)        # RGB cyan laut
+WATER_DEEP_COLOR = (14, 90, 170)    # RGB biru dalam (bagian tengah gradasi)
+WATER_FILL_TOP_ALPHA = 0.32         # kepekatan isian tepat di bawah garis
+WATER_FILL_MID_ALPHA = 0.12         # kepekatan di tengah kolom air
+WATER_FILL_BOTTOM_ALPHA = 0.0       # kepekatan di dasar grafik
+WATER_SURFACE_ALPHA = 0.14          # kilau tipis di permukaan (garis putih-cyan)
+WATER_SURFACE_WIDTH = 6             # px
 
 # Kolom yang dikenali pada berkas prediksi (sama seperti versi sebelumnya)
 KOLOM_WAKTU_PREDIKSI = ["tanggal_prediksi", "Waktu_WIB", "Waktu"]
@@ -1165,40 +1169,37 @@ def _hex_to_rgb(color: str) -> tuple[int, int, int]:
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
 
 
-def add_obs_trace(fig: go.Figure, src: ObsSource, dg: pd.DataFrame, y_floor: float) -> None:
-    """Tambah trace observasi. Sumber di WATER_EFFECT_KEYS mendapat efek air:
-    glow permukaan + isian bergradasi ke bawah. Data tidak diubah, hanya tampilan."""
-    if src.key not in WATER_EFFECT_KEYS:
-        fig.add_trace(go.Scatter(
-            x=dg["waktu"], y=dg["nilai"], name=src.short, mode="lines", connectgaps=False,
-            line=dict(color=src.color, width=2.4), hovertemplate="%{y:.2f} m",
-        ))
-        return
+def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float) -> None:
+    """Isian air di bawah garis observasi (hanya tampilan, data tidak diubah).
+    Digambar sebelum semua garis observasi agar tidak menutupi garis sumber lain."""
+    wr, wg, wb = WATER_COLOR
+    dr, dgc, db = WATER_DEEP_COLOR
+    c_top = f"rgba({wr},{wg},{wb},{WATER_FILL_TOP_ALPHA})"
+    c_mid = f"rgba({dr},{dgc},{db},{WATER_FILL_MID_ALPHA})"
+    c_bot = f"rgba({dr},{dgc},{db},{WATER_FILL_BOTTOM_ALPHA})"
 
-    r, g, b = _hex_to_rgb(src.color)
-    c_hi = f"rgba({r},{g},{b},{WATER_FILL_TOP_ALPHA})"
-    c_lo = f"rgba({r},{g},{b},{WATER_FILL_BOTTOM_ALPHA})"
-
-    # Lapis 0: dasar tak terlihat di batas bawah sumbu y (NaN di celah data agar isian ikut terputus)
+    # Dasar tak terlihat di batas bawah sumbu y (NaN di celah data agar isian ikut terputus)
     base_y = dg["nilai"].where(dg["nilai"].isna(), y_floor)
     fig.add_trace(go.Scatter(
         x=dg["waktu"], y=base_y, mode="lines", connectgaps=False,
         line=dict(width=0, color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip",
     ))
-    # Lapis 1: isian air, gradasi dari dasar (transparan) ke permukaan (lebih pekat)
+    # Isian bergradasi: dasar transparan -> biru dalam -> cyan terang di permukaan
     fig.add_trace(go.Scatter(
         x=dg["waktu"], y=dg["nilai"], mode="lines", connectgaps=False,
         line=dict(width=0, color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip",
         fill="tonexty",
-        fillgradient=dict(type="vertical", colorscale=[[0.0, c_lo], [1.0, c_hi]]),
+        fillgradient=dict(type="vertical", colorscale=[[0.0, c_bot], [0.6, c_mid], [1.0, c_top]]),
     ))
-    # Lapis 2: glow lebar di permukaan air
+    # Kilau tipis di permukaan air
     fig.add_trace(go.Scatter(
         x=dg["waktu"], y=dg["nilai"], mode="lines", connectgaps=False,
-        line=dict(color=f"rgba({r},{g},{b},{WATER_GLOW_ALPHA})", width=WATER_GLOW_WIDTH),
+        line=dict(color=f"rgba(190,235,255,{WATER_SURFACE_ALPHA})", width=WATER_SURFACE_WIDTH),
         showlegend=False, hoverinfo="skip",
     ))
-    # Lapis 3: garis observasi utama
+
+
+def add_obs_line(fig: go.Figure, src: ObsSource, dg: pd.DataFrame) -> None:
     fig.add_trace(go.Scatter(
         x=dg["waktu"], y=dg["nilai"], name=src.short, mode="lines", connectgaps=False,
         line=dict(color=src.color, width=2.4), hovertemplate="%{y:.2f} m",
@@ -1257,9 +1258,12 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
             hovertemplate="%{y:.2f} m",
         ))
 
-    for src, dh in obs_series:
-        dg = break_gaps(dh, stn.gap_min)
-        add_obs_trace(fig, src, dg, y_lo)
+    gapped = [(src, break_gaps(dh, stn.gap_min)) for src, dh in obs_series]
+    for src, dg in gapped:                       # isian air dulu (lapisan paling bawah)
+        if src.key in WATER_EFFECT_KEYS:
+            add_water_fill(fig, dg, y_lo)
+    for src, dg in gapped:                       # lalu semua garis observasi di atasnya
+        add_obs_line(fig, src, dg)
 
     # Penanda puncak & lembah harian (dari prediksi; jika tidak ada, dari observasi pertama)
     if n_days <= 7:

@@ -59,14 +59,14 @@ WATER_EFFECT_ALL = True            # True = semua sumber observasi dapat efek ai
 WATER_EFFECT_KEYS = ("bpbd", "pushidrosal")   # dipakai bila WATER_EFFECT_ALL = False
 WATER_COLOR = (56, 189, 248)        # RGB cyan laut
 WATER_DEEP_COLOR = (14, 90, 170)    # RGB biru dalam (bagian tengah gradasi)
-WATER_FILL_TOP_ALPHA = 0.32         # kepekatan isian tepat di bawah garis
-WATER_FILL_MID_ALPHA = 0.12         # kepekatan di tengah kolom air
-WATER_FILL_BOTTOM_ALPHA = 0.0       # kepekatan di dasar grafik
+WATER_FILL_TOP_ALPHA = 0.6         # kepekatan isian tepat di bawah garis
+WATER_FILL_MID_ALPHA = 0.35         # kepekatan di tengah kolom air
+WATER_FILL_BOTTOM_ALPHA = 0.2       # kepekatan di dasar grafik
 WATER_SURFACE_ALPHA = 0.14          # kilau tipis di permukaan (garis putih-cyan)
 WATER_SURFACE_WIDTH = 6             # px
 WATER_ANIMATE = True                # animasi air (CSS): isian "bernapas" + kilau mengalir di permukaan
-WATER_ANIM_SECONDS = 4.0            # periode kilau mengalir; isian bernapas 1.6x lebih lambat
-WATER_RIPPLE_ALPHA = 0.45           # kepekatan kilau yang mengalir
+WATER_ANIM_SECONDS = 1.0            # periode kilau mengalir; isian bernapas 1.6x lebih lambat
+WATER_RIPPLE_ALPHA = 0.6           # kepekatan kilau yang mengalir
 # Kilau berlapis di dalam air: (selisih turun dari permukaan [m], kepekatan, pola putus, pengali periode, arah +1/-1).
 # Hanya dekorasi: kurvanya sama dengan observasi tapi digeser ke bawah, tanpa hover. Kosongkan tuple untuk mematikan.
 WATER_LAYER_WAVE = 0.012             # amplitudo riak sinus pada lapisan dekorasi [m]

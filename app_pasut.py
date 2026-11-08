@@ -64,6 +64,16 @@ WATER_FILL_MID_ALPHA = 0.12         # kepekatan di tengah kolom air
 WATER_FILL_BOTTOM_ALPHA = 0.0       # kepekatan di dasar grafik
 WATER_SURFACE_ALPHA = 0.14          # kilau tipis di permukaan (garis putih-cyan)
 WATER_SURFACE_WIDTH = 6             # px
+WATER_ANIMATE = True                # animasi air (CSS): isian "bernapas" + kilau mengalir di permukaan
+WATER_ANIM_SECONDS = 4.0            # periode kilau mengalir; isian bernapas 1.6x lebih lambat
+WATER_RIPPLE_ALPHA = 0.45           # kepekatan kilau yang mengalir
+# Kilau berlapis di dalam air: (selisih turun dari permukaan [m], kepekatan, pola putus, pengali periode, arah +1/-1).
+# Hanya dekorasi: kurvanya sama dengan observasi tapi digeser ke bawah, tanpa hover. Kosongkan tuple untuk mematikan.
+WATER_LAYERS = (
+    (0.08, 0.26, "14 50 6 36 20 70", 1.3, 1),
+    (0.16, 0.16, "8 40 18 56 6 48", 1.7, -1),
+    (0.24, 0.09, "20 60 10 44", 2.2, 1),
+)
 
 # Kolom yang dikenali pada berkas prediksi (sama seperti versi sebelumnya)
 KOLOM_WAKTU_PREDIKSI = ["tanggal_prediksi", "Waktu_WIB", "Waktu"]
@@ -352,9 +362,36 @@ CSS = """
 """
 
 
+def water_anim_css() -> str:
+    """Animasi air untuk grafik Plotly. Trace diberi `uid` (waterfill*/waterripple*) sehingga SVG-nya
+    mendapat class 'trace<uid>' dan bisa disasar CSS. Hanya tampilan; data dan hover tidak tersentuh."""
+    if not WATER_ANIMATE:
+        return ""
+    t = WATER_ANIM_SECONDS
+    layers_css, layers_sel = "", ""
+    for i, (_off, _alpha, dash, mult, dirn) in enumerate(WATER_LAYERS):
+        total = sum(float(x) for x in dash.split())
+        layers_css += (f'[class*="tracewaterlayer{i}"] .js-line{{stroke-dasharray:{dash};'
+                       f'animation:wflow{i} {t * mult:.1f}s linear infinite}}'
+                       f'@keyframes wflow{i}{{to{{stroke-dashoffset:{-dirn * total:g}}}}}')
+        layers_sel += f',[class*="tracewaterlayer{i}"] .js-line'
+    return (
+        '[class*="tracewaterfill"] .js-fill{'
+        f'animation:wbreathe {t * 1.6:.1f}s ease-in-out infinite}}'
+        '[class*="tracewaterripple"] .js-line{'
+        f'stroke-dasharray:10 46 4 30 16 62;animation:wflow {t:.1f}s linear infinite}}'
+        '@keyframes wbreathe{0%,100%{opacity:.78;filter:brightness(.92)}50%{opacity:1;filter:brightness(1.18)}}'
+        '@keyframes wflow{to{stroke-dashoffset:-168}}'
+        + layers_css
+        + '@media (prefers-reduced-motion:reduce){'
+        '[class*="tracewaterfill"] .js-fill,[class*="tracewaterripple"] .js-line' + layers_sel
+        + '{animation:none}}'
+    )
+
+
 def inject_css() -> None:
     root = ":root{" + "".join(f"--{k}:{v};" for k, v in COLORS.items()) + "}"
-    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}</style>", unsafe_allow_html=True)
+    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}</style>", unsafe_allow_html=True)
 
 
 def html(block: str) -> None:
@@ -1174,7 +1211,7 @@ def _hex_to_rgb(color: str) -> tuple[int, int, int]:
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
 
 
-def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float) -> None:
+def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float, key: str = "x") -> None:
     """Isian air di bawah garis observasi (hanya tampilan, data tidak diubah).
     Digambar sebelum semua garis observasi agar tidak menutupi garis sumber lain.
 
@@ -1209,7 +1246,7 @@ def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float) -> None:
     if xs:
         # Isian bergradasi: dasar transparan -> biru dalam -> cyan terang di permukaan
         fig.add_trace(go.Scatter(
-            x=xs, y=ys, mode="lines", fill="toself", connectgaps=False,
+            x=xs, y=ys, mode="lines", fill="toself", connectgaps=False, uid=f"waterfill{key}",
             line=dict(width=0, color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip",
             fillgradient=dict(type="vertical", colorscale=[[0.0, c_bot], [0.6, c_mid], [1.0, c_top]]),
         ))
@@ -1219,6 +1256,21 @@ def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float) -> None:
         line=dict(color=f"rgba(190,235,255,{WATER_SURFACE_ALPHA})", width=WATER_SURFACE_WIDTH),
         showlegend=False, hoverinfo="skip",
     ))
+    if WATER_ANIMATE:
+        # Kilau tipis yang mengalir di sepanjang permukaan (digerakkan CSS lewat stroke-dashoffset)
+        fig.add_trace(go.Scatter(
+            x=dg["waktu"], y=dg["nilai"], mode="lines", connectgaps=False, uid=f"waterripple{key}",
+            line=dict(color=f"rgba(210,242,255,{WATER_RIPPLE_ALPHA})", width=4),
+            showlegend=False, hoverinfo="skip",
+        ))
+        # Kilau berlapis di dalam air: kurva yang sama digeser turun, makin dalam makin pudar
+        for i, (off, alpha, _dash, _mult, _dirn) in enumerate(WATER_LAYERS):
+            fig.add_trace(go.Scatter(
+                x=dg["waktu"], y=dg["nilai"] - off, mode="lines", connectgaps=False,
+                uid=f"waterlayer{i}{key}",
+                line=dict(color=f"rgba(190,235,255,{alpha})", width=3),
+                showlegend=False, hoverinfo="skip",
+            ))
 
 
 def add_obs_line(fig: go.Figure, src: ObsSource, dg: pd.DataFrame) -> None:
@@ -1286,7 +1338,7 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
     gapped = [(src, break_gaps(obs_draw[src.key], stn.gap_min)) for src, _ in obs_series]
     for src, dg in gapped:                       # isian air dulu (lapisan paling bawah)
         if WATER_EFFECT_ALL or src.key in WATER_EFFECT_KEYS:
-            add_water_fill(fig, dg, y_lo)
+            add_water_fill(fig, dg, y_lo, src.key)
     for src, dg in gapped:                       # lalu semua garis observasi di atasnya
         add_obs_line(fig, src, dg)
 

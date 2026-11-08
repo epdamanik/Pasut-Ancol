@@ -69,6 +69,7 @@ WATER_ANIM_SECONDS = 4.0            # periode kilau mengalir; isian bernapas 1.6
 WATER_RIPPLE_ALPHA = 0.45           # kepekatan kilau yang mengalir
 # Kilau berlapis di dalam air: (selisih turun dari permukaan [m], kepekatan, pola putus, pengali periode, arah +1/-1).
 # Hanya dekorasi: kurvanya sama dengan observasi tapi digeser ke bawah, tanpa hover. Kosongkan tuple untuk mematikan.
+WATER_LAYER_WAVE = 0.012             # amplitudo riak sinus pada lapisan dekorasi [m]
 WATER_LAYERS = (
     (0.08, 0.26, "14 50 6 36 20 70", 1.3, 1),
     (0.16, 0.16, "8 40 18 56 6 48", 1.7, -1),
@@ -1211,6 +1212,23 @@ def _hex_to_rgb(color: str) -> tuple[int, int, int]:
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
 
 
+def _smooth_decor(dg: pd.DataFrame) -> pd.Series:
+    """Versi halus nilai observasi KHUSUS untuk lapisan dekorasi air (garis data asli tidak disentuh).
+    Rata-rata bergerak berbasis waktu; posisi NaN (celah data) dipertahankan."""
+    v = dg["nilai"]
+    ok = v.notna()
+    if int(ok.sum()) < 3:
+        return v
+    t = pd.DatetimeIndex(dg["waktu"])
+    med = pd.Series(t[ok.values]).diff().median()
+    win = max(timedelta(minutes=60), 2 * med) if pd.notna(med) else timedelta(minutes=60)
+    try:
+        sm = pd.Series(v.values, index=t).rolling(win, center=True, min_periods=1).mean()
+    except Exception:
+        return v
+    return pd.Series(sm.values, index=v.index).where(ok)
+
+
 def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float, key: str = "x") -> None:
     """Isian air di bawah garis observasi (hanya tampilan, data tidak diubah).
     Digambar sebelum semua garis observasi agar tidak menutupi garis sumber lain.
@@ -1264,11 +1282,14 @@ def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float, key: str = 
             showlegend=False, hoverinfo="skip",
         ))
         # Kilau berlapis di dalam air: kurva yang sama digeser turun, makin dalam makin pudar
+        smooth = _smooth_decor(dg)
+        hrs = np.asarray((pd.DatetimeIndex(dg["waktu"]) - pd.Timestamp("2000-01-01")).total_seconds()) / 3600
         for i, (off, alpha, _dash, _mult, _dirn) in enumerate(WATER_LAYERS):
+            ripple = WATER_LAYER_WAVE * np.sin(2 * np.pi * hrs / (2.0 + 0.8 * i) + 1.7 * i)
             fig.add_trace(go.Scatter(
-                x=dg["waktu"], y=dg["nilai"] - off, mode="lines", connectgaps=False,
+                x=dg["waktu"], y=smooth - off + ripple, mode="lines", connectgaps=False,
                 uid=f"waterlayer{i}{key}",
-                line=dict(color=f"rgba(190,235,255,{alpha})", width=3),
+                line=dict(color=f"rgba(190,235,255,{alpha})", width=3, shape="spline", smoothing=1.0),
                 showlegend=False, hoverinfo="skip",
             ))
 

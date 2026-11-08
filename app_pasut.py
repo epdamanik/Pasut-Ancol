@@ -4,7 +4,9 @@ Dashboard Monitoring Tinggi Muka Air (TMA) Real-Time - BMKG Maritim.
 Stasiun: Tanjung Priok (prediksi harmonik + AWS BMKG + Pintu Air Pasar Ikan)
          Cirebon       (prediksi harmonik + telemetri PUSHIDROSAL)
 
-Tampilan "Control Room" (gelap). Seluruh fitur versi sebelumnya dipertahankan:
+Tampilan "Control Room" (gelap), tata letak SATU LAYAR tanpa scroll: area utama = status,
+grafik, puncak prediksi; sidebar = stasiun, rentang, verifikasi bulanan, unduhan, sumber.
+Seluruh fitur versi sebelumnya dipertahankan:
 status AWAS/WASPADA + audio, ringkasan harian, KPI + tren, grafik interaktif,
 evaluasi akurasi bulanan (RMSE, MAE, %Akurasi), unduhan CSV, refresh manual.
 
@@ -43,6 +45,8 @@ FILE_AUDIO_WASPADA = "waspada ROB.mp3"
 TREN_NAIK_TURUN_TOLERANSI = 0.05
 TREN_JAM_KEDEPAN = 3
 FORECAST_WINDOW_HOURS = 24
+CHART_HEIGHT = 330          # px; naikkan jika layar lebih tinggi, turunkan untuk laptop kecil
+JUMLAH_PUNCAK = 4           # jumlah kartu "puncak prediksi berikutnya"
 
 # Kolom yang dikenali pada berkas prediksi (sama seperti versi sebelumnya)
 KOLOM_WAKTU_PREDIKSI = ["tanggal_prediksi", "Waktu_WIB", "Waktu"]
@@ -153,51 +157,63 @@ CSS = """
 .stApp button,.stApp input,.stApp textarea{font-family:inherit}
 [data-testid="stToolbar"],[data-testid="stDecoration"],#MainMenu,footer{visibility:hidden}
 [data-testid="stHeader"]{background:transparent}
-.block-container{max-width:1180px;padding:1.4rem 2rem 3rem}
-[data-testid="stVerticalBlock"]{gap:.6rem}
+/* Tombol buka-sidebar ada di dalam header: wajib tetap terlihat */
+[data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"],
+[data-testid="stExpandSidebarButton"] *,[data-testid="stSidebarCollapsedControl"] *,[data-testid="collapsedControl"] *{
+  visibility:visible!important}
+[data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]{
+  color:var(--text)}
+.block-container{max-width:none;padding:2.6rem 1.4rem .6rem}
+[data-testid="stVerticalBlock"]{gap:.55rem}
 .stApp label,.stApp [data-testid="stWidgetLabel"] p{color:var(--muted)}
 
-/* Rail (sidebar) */
+/* Sidebar */
 [data-testid="stSidebar"]{background:var(--rail);border-right:1px solid var(--line)}
-.rb{display:flex;gap:12px;align-items:center;margin:2px 0 20px}
-.rm{width:46px;height:46px;border-radius:10px;background:#fff;display:grid;place-items:center;flex:none}
-.rm img{width:34px;height:auto}
-.rt{font:600 16px/1.2 'Barlow Semi Condensed',sans-serif;color:var(--text)}
-.rh{font:600 13px 'Barlow',sans-serif;color:var(--muted);margin:14px 0 6px 2px}
-.stn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:11px 14px;margin-bottom:8px}
+[data-testid="stSidebarHeader"]{padding:.7rem 1rem .1rem;height:auto}
+[data-testid="stSidebarUserContent"]{padding:.2rem 1rem 1rem}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.4rem}
+.rb{display:flex;gap:11px;align-items:center;margin:0 0 6px}
+.rm{width:40px;height:40px;border-radius:9px;background:#fff;display:grid;place-items:center;flex:none}
+.rm img{width:30px;height:auto}
+.rt{font:600 15px/1.2 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.rh{font:600 12px 'Barlow',sans-serif;color:var(--muted);margin:8px 0 2px 2px;letter-spacing:.03em;text-transform:uppercase}
+.stn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:8px 12px}
 .stn.on{border-color:var(--sea);box-shadow:inset 3px 0 0 var(--sea)}
-.sn{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px}
-.sv{font:600 26px/1.2 'Barlow Semi Condensed',sans-serif;margin-top:3px}
-.sv small{font:500 13px 'Barlow',sans-serif;color:var(--muted);margin-left:4px}
-.sm{font-size:12px;color:var(--muted)}
+.sn{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
+.sr{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:1px}
+.sv{font:600 22px/1.2 'Barlow Semi Condensed',sans-serif}
+.sv small{font:500 12px 'Barlow',sans-serif;color:var(--muted);margin-left:3px}
+.sm{font-size:11px;color:var(--muted);text-align:right}
 .lv{font-size:11px;font-weight:700;letter-spacing:.05em;border-radius:4px;padding:2px 7px;color:var(--lvi);background:var(--lv)}
-.thr{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--text)}
-.thr i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px}
-.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:6px}
+.thr{display:flex;gap:8px;flex-wrap:wrap}
+.thr span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);background:var(--panel);
+  border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.thr i{display:inline-block;width:9px;height:9px;border-radius:2px}
+.note{font-size:12px;color:var(--muted);line-height:1.45;margin-top:4px}
 .note b{color:var(--text);font-weight:600}
-.side-foot{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.5}
+.side-foot{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.45}
 
 /* Widget */
 .stButton>button,.stDownloadButton>button,.stLinkButton>a{border-radius:8px;border:1px solid var(--line);
-  background:var(--panel);color:var(--text);font-weight:500}
+  background:var(--panel);color:var(--text);font-weight:500;min-height:2.3rem;padding:.2rem .6rem}
 .stButton>button:hover,.stDownloadButton>button:hover,.stLinkButton>a:hover{border-color:var(--sea);color:var(--sea)}
-[data-testid="stExpander"]{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+[data-testid="stExpander"]{background:var(--panel);border:1px solid var(--line);border-radius:9px}
 [data-testid="stVerticalBlockBorderWrapper"]{background:var(--panel);border-radius:12px;border-color:var(--line)}
 
 /* Header */
-.mh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.mt{font:700 28px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
-.ms{color:var(--muted);font-size:14px;margin-top:3px}
+.mh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.mt{font:700 26px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.ms{color:var(--muted);font-size:13px;margin-top:2px}
 .mp{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
 .live{width:8px;height:8px;border-radius:50%;background:var(--aman);display:inline-block;animation:pulse 2s ease-out infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}100%{box-shadow:0 0 0 8px rgba(52,211,153,0)}}
 @media (prefers-reduced-motion:reduce){.live{animation:none}}
 
-/* Hero */
-.hero{display:grid;grid-template-columns:150px 1fr;gap:26px;background:var(--panel);border:1px solid var(--line);
-  border-radius:12px;padding:18px 22px;margin-bottom:12px}
-.staff{position:relative;width:150px;height:360px}
-.staff__in{position:absolute;left:0;right:0;top:14px;bottom:14px}
+/* Hero (satu baris): mistar | pembacaan | kartu */
+.hero{display:grid;grid-template-columns:150px minmax(280px,1fr) minmax(310px,1.3fr);gap:22px;align-items:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 20px}
+.staff{position:relative;width:150px;height:196px}
+.staff__in{position:absolute;left:0;right:0;top:9px;bottom:9px}
 .staff__bar{position:absolute;left:58px;width:26px;top:0;bottom:0;border-radius:4px;background:#183049;overflow:hidden}
 .staff__z{position:absolute;left:0;right:0}
 .staff__tick{position:absolute;left:0;width:50px;text-align:right;font-size:11px;color:var(--muted);transform:translateY(-50%)}
@@ -205,59 +221,60 @@ CSS = """
 .staff__pred{position:absolute;left:54px;width:36px;border-top:2px dashed var(--text)}
 .staff__plab{position:absolute;left:94px;font-size:11px;font-weight:600;color:var(--text);transform:translateY(-50%)}
 .staff__mk{position:absolute;border-radius:50%;transform:translate(-50%,-50%);box-sizing:border-box}
-.rd{display:flex;flex-direction:column;justify-content:center;gap:11px;min-width:0}
-.rl{font-size:14px;color:var(--muted)}
-.big{font:700 96px/0.95 'Barlow Semi Condensed',sans-serif;letter-spacing:-.01em;color:var(--text)}
-.big small{font:500 28px 'Barlow',sans-serif;color:var(--muted);margin-left:8px;letter-spacing:0}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.bd{background:var(--lv);color:var(--lvi);font:700 15px 'Barlow Semi Condensed',sans-serif;letter-spacing:.06em;padding:6px 12px;border-radius:5px}
-.dl{font-weight:600;font-size:14px}
+.rd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0}
+.rl{font-size:13px;color:var(--muted)}
+.big{font:700 72px/0.95 'Barlow Semi Condensed',sans-serif;letter-spacing:-.01em;color:var(--text)}
+.big small{font:500 22px 'Barlow',sans-serif;color:var(--muted);margin-left:6px;letter-spacing:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bd{background:var(--lv);color:var(--lvi);font:700 14px 'Barlow Semi Condensed',sans-serif;letter-spacing:.06em;padding:5px 11px;border-radius:5px}
+.dl{font-weight:600;font-size:13px}
 .dl.up{color:#FCA5A5}.dl.down{color:#6EE7B7}.dl.flat{color:var(--muted)}
-.meta{font-size:13px;color:var(--muted)}
+.meta{font-size:12px;color:var(--muted)}
 .tag{background:rgba(251,191,36,.16);color:#FCD34D;border-radius:4px;padding:1px 7px;font-weight:600;font-size:12px}
-.pot{background:var(--lvs);color:var(--lvt);border:1px solid var(--lv);border-radius:6px;padding:7px 11px;font-size:14px;font-weight:500;line-height:1.4}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin-top:2px}
-.tile{background:var(--rail);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-.tk{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
-.tk i{width:9px;height:9px;border-radius:50%;display:inline-block}
-.tv{font:600 22px/1.2 'Barlow Semi Condensed',sans-serif;margin-top:2px;color:var(--text)}
+.pot{background:var(--lvs);color:var(--lvt);border:1px solid var(--lv);border-radius:6px;padding:6px 10px;font-size:13px;font-weight:500;line-height:1.35}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--rail);border:1px solid var(--line);border-radius:8px;padding:8px 11px}
+.tk{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;white-space:nowrap}
+.tk i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.tv{font:600 21px/1.2 'Barlow Semi Condensed',sans-serif;margin-top:1px;color:var(--text);white-space:nowrap}
 .tv small{font:500 12px 'Barlow',sans-serif;color:var(--muted);margin-left:3px}
 
-/* Section */
-.sec{font:600 18px/1.2 'Barlow Semi Condensed',sans-serif;color:var(--text);margin:22px 0 2px}
-.sec small{display:block;font:400 13px 'Barlow',sans-serif;color:var(--muted);margin-top:3px}
-.key{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+/* Grafik */
+.chh{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+.ct{font:600 17px 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.ct small{font:400 12px 'Barlow',sans-serif;color:var(--muted);margin-left:10px}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 
 /* Puncak */
-.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
-.pc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;
+.pkc{display:flex;flex-direction:column;gap:8px}
+.pc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 14px;
   display:flex;justify-content:space-between;align-items:center;gap:10px}
-.pd{font-size:13px;color:var(--muted)}
-.pv{font:600 28px/1.1 'Barlow Semi Condensed',sans-serif;margin-top:2px;color:var(--text)}
-.pv small{font:500 13px 'Barlow',sans-serif;color:var(--muted);margin-left:3px}
+.pd{font-size:12px;color:var(--muted)}
+.pv{font:600 25px/1.1 'Barlow Semi Condensed',sans-serif;margin-top:1px;color:var(--text)}
+.pv small{font:500 12px 'Barlow',sans-serif;color:var(--muted);margin-left:3px}
 .pe{font-size:12px;color:var(--muted);margin-top:4px;text-align:right}
 
-/* Akurasi */
-.acc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
-.acc__head{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px;color:var(--text)}
-.acc__head small{color:var(--muted);font-weight:400;font-size:12px}
-.acc__head i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
-.acc__big{font:600 44px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text);margin-top:8px}
-.acc__big small{font:500 16px 'Barlow',sans-serif;color:var(--muted);margin-left:3px}
-.acc__bar{height:6px;background:#183049;border-radius:3px;margin:8px 0 14px;overflow:hidden}
-.acc__bar div{height:100%;border-radius:3px}
-.acc__row{display:flex;gap:32px}
-.acc__k{font-size:12px;color:var(--muted)}
-.acc__v{font-weight:600;color:var(--text)}
-.acc--empty{color:var(--muted);font-size:14px;line-height:1.5;margin-top:10px}
+/* Verifikasi bulanan (sidebar) */
+.acm{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin-top:2px}
+.acm__h{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13px;color:var(--text)}
+.acm__h small{color:var(--muted);font-weight:400;font-size:11px}
+.acm__h i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.acm__m{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+.acm__big{font:600 30px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.acm__big small{font:500 13px 'Barlow',sans-serif;color:var(--muted);margin-left:2px}
+.acm__s{font-size:12px;color:var(--muted);text-align:right;line-height:1.35}
+.acm__s b{color:var(--text);font-weight:600}
+.acm__bar{height:4px;background:#183049;border-radius:2px;margin-top:5px;overflow:hidden}
+.acm__bar div{height:100%;border-radius:2px}
+.acm--empty{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 
-.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;
-  display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
-
+@media (max-width:1200px){
+  .hero{grid-template-columns:150px 1fr}.tiles{grid-column:1 / -1}
+}
 @media (max-width:900px){
-  .hero{grid-template-columns:1fr}.staff{margin:0 auto}.big{font-size:72px}
-  .block-container{padding:1rem 1rem 2rem}.mt{font-size:22px}
+  .hero{grid-template-columns:1fr}.staff{margin:0 auto}.big{font-size:60px}.tiles{grid-column:auto}
+  .block-container{padding:2.6rem 1rem 1rem}.mt{font-size:21px}
 }
 """
 
@@ -436,13 +453,13 @@ def nearest_value(df: pd.DataFrame, col_t: str, col_v: str, target: datetime,
 # =========================================================================
 # 5. SIDEBAR
 # =========================================================================
-def render_sidebar(sekarang: datetime, now: datetime) -> tuple[Station, date, date]:
+def render_sidebar_top(sekarang: datetime, now: datetime) -> tuple[Station, date, date]:
+    """Bagian atas sidebar: logo, pilih stasiun, ringkasan stasiun, rentang waktu."""
     with st.sidebar:
         logo = logo_b64()
         mark = f'<img src="data:image/png;base64,{logo}" alt="BMKG">' if logo else "🌊"
         html(f'<div class="rb"><div class="rm">{mark}</div><div class="rt">BMKG<br>Pasut Maritim</div></div>')
 
-        html('<div class="rh">Pilih stasiun</div>')
         key = st.selectbox("Pilih stasiun", list(STATIONS), format_func=lambda k: STATIONS[k].nama,
                            label_visibility="collapsed")
         stn = STATIONS[key]
@@ -450,8 +467,7 @@ def render_sidebar(sekarang: datetime, now: datetime) -> tuple[Station, date, da
         # Ringkasan semua stasiun (hanya observasi terakhir, tanpa memuat prediksi)
         cards = ""
         for s in STATIONS.values():
-            obs_all = [(src, latest_obs(src, s, now)) for src in s.obs]
-            obs_ok = [(src, o) for src, o in obs_all if o is not None]
+            obs_ok = [(src, o) for src in s.obs if (o := latest_obs(src, s, now)) is not None]
             lvl = highest([classify(o.value, s) for _, o in obs_ok]) if obs_ok else None
             chip = f'<span class="lv" style="{lv_vars(lvl)}">{LEVELS[lvl]["label"]}</span>' if lvl else ""
             if obs_ok:
@@ -460,8 +476,8 @@ def render_sidebar(sekarang: datetime, now: datetime) -> tuple[Station, date, da
                 meta = f'{src.short}, obs. {o.waktu:%H:%M}' + (" (tertunda)" if o.stale else "")
             else:
                 val, meta = "N/A", "Data observasi tidak tersedia"
-            cards += (f'<div class="stn{" on" if s.key == stn.key else ""}"><div class="sn">{s.nama}{chip}</div>'
-                      f'<div class="sv">{val}</div><div class="sm">{meta}</div></div>')
+            cards += (f'<div class="stn{" on" if s.key == stn.key else ""}"><div class="sn"><span>{s.nama}</span>{chip}</div>'
+                      f'<div class="sr"><span class="sv">{val}</span><span class="sm">{meta}</span></div></div>')
         html(cards)
 
         html('<div class="rh">Rentang waktu grafik</div>')
@@ -477,39 +493,95 @@ def render_sidebar(sekarang: datetime, now: datetime) -> tuple[Station, date, da
             end = pilihan[1] if len(pilihan) > 1 else pilihan[0]
         else:
             start = end = pilihan
+    return stn, start, end
 
+
+def accuracy_card(title: str, color: str, metrik: Optional[AkurasiMetrik], pesan_kosong: str) -> str:
+    head = f'<div class="acm__h"><span><i style="background:{color}"></i>{title}</span>'
+    if metrik is None:
+        return f'<div class="acm">{head}</div><div class="acm--empty">{pesan_kosong}</div></div>'
+    return (
+        f'<div class="acm">{head}<small>{metrik.jumlah_data} jam</small></div>'
+        f'<div class="acm__m"><div class="acm__big">{metrik.akurasi:.1f}<small>%</small></div>'
+        f'<div class="acm__s">RMSE <b>{metrik.rmse:.2f} m</b><br>MAE <b>{metrik.mae:.2f} m</b></div></div>'
+        f'<div class="acm__bar"><div style="width:{min(metrik.akurasi, 100):.1f}%;background:{color}"></div></div></div>'
+    )
+
+
+def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optional[str],
+                          col_v: Optional[str], now: datetime) -> None:
+    """Bagian bawah sidebar: verifikasi bulanan, ambang, aksi, unduhan, sumber."""
+    with st.sidebar:
+        # --- Verifikasi prediksi bulanan (rumus tidak berubah) ---
+        html('<div class="rh">Verifikasi prediksi bulanan</div>')
+        bulan_lalu = now.replace(day=1) - timedelta(days=1)
+        years = list(range(2023, now.year + 2))
+        idx = years.index(bulan_lalu.year) if bulan_lalu.year in years else 0
+        c1, c2 = st.columns([1.5, 1])
+        nama_bulan = c1.selectbox("Bulan", NAMA_BULAN_ID, index=bulan_lalu.month - 1, label_visibility="collapsed")
+        tahun = c2.selectbox("Tahun", years, index=idx, label_visibility="collapsed")
+        bulan = NAMA_BULAN_ID.index(nama_bulan) + 1
+        periode = f"{nama_bulan} {tahun}"
+
+        if df_pred is None:
+            html(accuracy_card("Akurasi prediksi", COLORS["sea"], None,
+                               f"Berkas prediksi {stn.nama} belum tersedia."))
+        else:
+            pred_h = prepare_hourly_data(df_pred.copy(), col_t, col_v, bulan, tahun)
+            cards = ""
+            for src in stn.obs:
+                obs_h = prepare_hourly_data(load_history(src, stn), "waktu", "nilai", bulan, tahun)
+                cards += accuracy_card(src.label, src.color, calc_monthly_metrics(pred_h, obs_h),
+                                       f"Belum ada data observasi untuk {periode}.")
+            html(cards)
+
+        # --- Ambang ---
         sementara = "" if stn.thr_resmi else " (sementara)"
         html(
             f"""
             <div class="rh">Ambang status rob{sementara}</div>
             <div class="thr">
-              <div><i style="background:{LEVELS['waspada']['color']}"></i>Waspada mulai {stn.thr_waspada:.2f} m</div>
-              <div><i style="background:{LEVELS['awas']['color']}"></i>Awas mulai {stn.thr_awas:.2f} m</div>
+              <span><i style="background:{LEVELS['waspada']['color']}"></i>Waspada {stn.thr_waspada:.2f} m</span>
+              <span><i style="background:{LEVELS['awas']['color']}"></i>Awas {stn.thr_awas:.2f} m</span>
             </div>
             """
         )
         if not stn.thr_resmi:
-            html('<div class="note"><b>Ambang belum resmi.</b> Nilai di atas diturunkan dari data historis. '
-                 'Sirine otomatis nonaktif sampai ambang resmi dipasang.</div>')
+            html('<div class="note"><b>Ambang belum resmi</b>, diturunkan dari data historis. '
+                 'Sirine nonaktif sampai ambang resmi dipasang.</div>')
 
+        # --- Aksi ---
+        bcols = st.columns(2 if stn.web_url else 1)
         if stn.web_url:
-            st.link_button(f"Buka web BMKG {stn.nama}", stn.web_url, use_container_width=True)
+            bcols[0].link_button("Web BMKG", stn.web_url, use_container_width=True)
+        if bcols[-1].button("Muat ulang", use_container_width=True):
+            st.cache_data.clear()
+            st.rerun()
+
+        with st.expander("Unduh data"):
+            for src in stn.obs:
+                label = f"Data {src.short} (CSV)"
+                if os.path.exists(src.path):
+                    with open(src.path, "rb") as f:
+                        st.download_button(label, f.read(), src.download_name, mime="text/csv",
+                                           use_container_width=True, key=f"dl_{stn.key}_{src.key}")
+                else:
+                    st.button(label, disabled=True, use_container_width=True, key=f"na_{stn.key}_{src.key}")
 
         with st.expander("Sumber data"):
-            obs_list = "".join(f"{s}<br>" for s in stn.sumber_obs)
+            obs_list = "".join(f"{x}<br>" for x in stn.sumber_obs)
             html(f'<div class="note"><b>Prediksi</b><br>{stn.sumber_prediksi}<br><br>'
                  f'<b>Observasi real-time</b><br>{obs_list}</div>')
 
         html(
             """
             <div class="side-foot">
-            Data diperbarui otomatis setiap 15 menit.<br>
+            Diperbarui otomatis tiap 15 menit.<br>
             © 2026 Stasiun Meteorologi Maritim Tanjung Priok<br>
             Dikembangkan oleh E.P. Damanik
             </div>
             """
         )
-    return stn, start, end
 
 
 # =========================================================================
@@ -644,6 +716,17 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
                   f"{mx[0]:.2f}<small>m, {mx[1]:%H:%M}</small>" if mx else "N/A")
     tiles += tile("Min prediksi hari ini", f"background:{COLORS['lo']}",
                   f"{mn[0]:.2f}<small>m, {mn[1]:%H:%M}</small>" if mn else "N/A")
+    tiles += tile(f"Puncak {FORECAST_WINDOW_HOURS} jam", f"background:{LEVELS[peak_level]['color'] if peak_level else COLORS['muted']}",
+                  f"{peak[0]:.2f}<small>m, {peak[1]:%H:%M}</small>" if peak else "N/A")
+    if len(stn.obs) == 1:  # stasiun satu sumber: tambah maks observasi hari ini agar kartu genap 6
+        dobs = load_history(src0, stn)
+        dobs = dobs[dobs["waktu"].dt.date == now.date()]
+        if dobs.empty:
+            tiles += tile("Maks observasi hari ini", f"background:{src0.color}", "N/A")
+        else:
+            j = dobs["nilai"].idxmax()
+            tiles += tile("Maks observasi hari ini", f"background:{src0.color}",
+                          f"{dobs.loc[j, 'nilai']:.2f}<small>m, {dobs.loc[j, 'waktu']:%H:%M}</small>")
 
     marks = [(o.value, src.color) for src in stn.obs if (o := obs[src.key]) is not None]
     html(
@@ -749,12 +832,12 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
     dtick = 6 * 3600 * 1000 if n_days <= 4 else (12 * 3600 * 1000 if n_days <= 8 else None)
     grid = "#183049"
     fig.update_layout(
-        height=470,
+        height=CHART_HEIGHT,
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Barlow, system-ui, sans-serif", size=12, color=COLORS["muted"]),
-        margin=dict(l=48, r=16, t=40, b=36),
+        margin=dict(l=44, r=12, t=30, b=34),
         hovermode="x unified",
         hoverlabel=dict(bgcolor=COLORS["rail"], bordercolor=COLORS["line"], font=dict(color=COLORS["text"])),
         showlegend=False,
@@ -771,7 +854,7 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
 # =========================================================================
 def render_next_peaks(stn: Station, df_pred: pd.DataFrame, col_t: str, col_v: str, now: datetime) -> None:
     peaks = []
-    for off in range(0, 6):
+    for off in range(0, 8):
         day = (now + timedelta(days=off)).date()
         d = df_pred[df_pred[col_t].dt.date == day]
         if off == 0:
@@ -783,11 +866,11 @@ def render_next_peaks(stn: Station, df_pred: pd.DataFrame, col_t: str, col_v: st
             continue  # nilai maksimum sisa hari ada di titik "sekarang": bukan puncak sungguhan
         label = "Hari ini" if off == 0 else "Besok" if off == 1 else fmt_tgl(datetime.combine(day, datetime.min.time()))
         peaks.append((label, d.loc[i, col_t].to_pydatetime(), float(d.loc[i, col_v])))
-        if len(peaks) == 3:
+        if len(peaks) == JUMLAH_PUNCAK:
             break
     if not peaks:
         return
-    section_title("Puncak prediksi berikutnya")
+    html('<div class="rh" style="margin:2px 0 0 2px">Puncak prediksi berikutnya</div>')
     cards = ""
     for label, t, v in peaks:
         lvl = classify(v, stn) or "aman"
@@ -797,7 +880,7 @@ def render_next_peaks(stn: Station, df_pred: pd.DataFrame, col_t: str, col_v: st
             f'<div><span class="lv" style="{lv_vars(lvl)}">{LEVELS[lvl]["label"]}</span>'
             f'<div class="pe">{fmt_countdown(t - now)} lagi</div></div></div>'
         )
-    html(f'<div class="pk">{cards}</div>')
+    html(f'<div class="pkc">{cards}</div>')
 
 
 # =========================================================================
@@ -839,88 +922,17 @@ def calc_monthly_metrics(pred_df: pd.DataFrame, obs_df: pd.DataFrame) -> Optiona
     return AkurasiMetrik(rmse=rmse, mae=mae, akurasi=akurasi, jumlah_data=len(merged))
 
 
-def accuracy_card(title: str, color: str, metrik: Optional[AkurasiMetrik], pesan_kosong: str) -> str:
-    head = f'<div class="acc__head"><span><i style="background:{color}"></i>{title}</span>'
-    if metrik is None:
-        return f'<div class="acc">{head}</div><div class="acc--empty">{pesan_kosong}</div></div>'
-    return (
-        f'<div class="acc">{head}<small>{metrik.jumlah_data} jam data</small></div>'
-        f'<div class="acc__big">{metrik.akurasi:.1f}<small>%</small></div>'
-        f'<div class="acc__bar"><div style="width:{min(metrik.akurasi, 100):.1f}%;background:{color}"></div></div>'
-        f'<div class="acc__row">'
-        f'<div><div class="acc__k">RMSE</div><div class="acc__v">{metrik.rmse:.2f} m</div></div>'
-        f'<div><div class="acc__k">MAE</div><div class="acc__v">{metrik.mae:.2f} m</div></div>'
-        f"</div></div>"
-    )
-
-
-def render_monthly_accuracy_section(stn: Station, df_pred: Optional[pd.DataFrame],
-                                    col_t: Optional[str], col_v: Optional[str], now: datetime) -> None:
-    section_title("Akurasi prediksi bulanan", "Prediksi dibandingkan dengan observasi, dirata-rata per jam.")
-
-    bulan_lalu = now.replace(day=1) - timedelta(days=1)
-    c1, c2, _ = st.columns([1.2, 1, 2.8])
-    with c1:
-        nama_bulan = st.selectbox("Bulan", NAMA_BULAN_ID, index=bulan_lalu.month - 1)
-    with c2:
-        years = list(range(2023, now.year + 2))
-        idx = years.index(bulan_lalu.year) if bulan_lalu.year in years else 0
-        tahun = st.selectbox("Tahun", years, index=idx)
-    bulan = NAMA_BULAN_ID.index(nama_bulan) + 1
-    periode = f"{nama_bulan} {tahun}"
-
-    cols = st.columns(max(2, len(stn.obs)))
-    if df_pred is None:
-        with cols[0]:
-            html(accuracy_card("Akurasi prediksi", COLORS["sea"], None,
-                               f"Berkas prediksi untuk {stn.nama} belum tersedia, jadi akurasi belum bisa dihitung."))
-        return
-
-    pred_h = prepare_hourly_data(df_pred.copy(), col_t, col_v, bulan, tahun)
-    for col, src in zip(cols, stn.obs):
-        obs_h = prepare_hourly_data(load_history(src, stn), "waktu", "nilai", bulan, tahun)
-        with col:
-            html(accuracy_card(f"Akurasi {src.label}", src.color, calc_monthly_metrics(pred_h, obs_h),
-                               f"Belum ada data observasi yang bisa dibandingkan untuk {periode}. Pilih bulan lain."))
-
-
-# =========================================================================
-# 11. UNDUHAN & FOOTER
-# =========================================================================
-def render_footer_downloads(stn: Station) -> None:
-    section_title("Data dan unduhan")
-    cols = st.columns(len(stn.obs) + 1)
-    for col, src in zip(cols, stn.obs):
-        label = f"Unduh data {src.short} (CSV)"
-        if os.path.exists(src.path):
-            with open(src.path, "rb") as f:
-                col.download_button(label, f.read(), src.download_name, mime="text/csv", use_container_width=True)
-        else:
-            col.button(label, disabled=True, use_container_width=True, key=f"na_{stn.key}_{src.key}")
-    if cols[-1].button("Muat ulang data", use_container_width=True):
-        st.cache_data.clear()
-        st.rerun()
-    html(
-        """
-        <div class="foot">
-          <span>Prediksi: analisis harmonik. Observasi: AWS BMKG, DSDA, PUSHIDROSAL.</span>
-          <span>© 2026 Stasiun Meteorologi Maritim Tanjung Priok</span>
-        </div>
-        """
-    )
-
-
 # =========================================================================
 # 12. MAIN
 # =========================================================================
 def main() -> None:
-    st.set_page_config(page_title=PAGE_TITLE, layout="wide", page_icon=PAGE_ICON)
+    st.set_page_config(page_title=PAGE_TITLE, layout="wide", page_icon=PAGE_ICON,
+                       initial_sidebar_state="expanded")
     setup_smart_autorefresh()
     inject_css()
 
     sekarang, now = get_current_time_jakarta()
-    stn, start, end = render_sidebar(sekarang, now)
-    render_header(stn, sekarang)
+    stn, start, end = render_sidebar_top(sekarang, now)
 
     df_pred, col_t, col_v = load_prediction(stn)
     if df_pred is not None and df_pred.empty:
@@ -928,8 +940,10 @@ def main() -> None:
     obs = {src.key: latest_obs(src, stn, now) for src in stn.obs}
     h_now = nearest_value(df_pred, col_t, col_v, now) if df_pred is not None else None
 
+    render_header(stn, sekarang)
     if df_pred is None and all(o is None for o in obs.values()):
         st.error(f"Data {stn.nama} tidak dapat dimuat. Periksa berkas prediksi dan CSV observasi.")
+        render_sidebar_bottom(stn, None, None, None, now)
         return
     if df_pred is None:
         st.warning(f"Berkas prediksi {stn.nama} belum ditemukan. Dashboard berjalan dalam mode observasi saja.")
@@ -945,21 +959,29 @@ def main() -> None:
         [f'<span><i style="background:{COLORS["pred"]}"></i>Prediksi</span>'] +
         [f'<span><i style="background:{s.color}"></i>{s.short}</span>' for s in stn.obs]
     )
-    section_title("Grafik tinggi muka air",
-                  f"{fmt_tgl(datetime.combine(start, datetime.min.time()))} sampai "
-                  f"{fmt_tgl(datetime.combine(end, datetime.min.time()))}")
+    rentang = (f"{fmt_tgl(datetime.combine(start, datetime.min.time()))} sampai "
+               f"{fmt_tgl(datetime.combine(end, datetime.min.time()))}")
     fig = build_main_chart(stn, df_pred, col_t, col_v, start, end, now)
-    with st.container(border=True):
-        html(f'<div class="key">{legend}</div>')
-        if fig is None:
-            st.info("Tidak ada data pada rentang tanggal ini. Ubah rentang waktu di sidebar.")
-        else:
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+    def chart_card() -> None:
+        with st.container(border=True):
+            html(f'<div class="chh"><div class="ct">Grafik tinggi muka air<small>{rentang}</small></div>'
+                 f'<div class="key">{legend}</div></div>')
+            if fig is None:
+                st.info("Tidak ada data pada rentang tanggal ini. Ubah rentang waktu di sidebar.")
+            else:
+                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
     if df_pred is not None:
-        render_next_peaks(stn, df_pred, col_t, col_v, now)
-    render_monthly_accuracy_section(stn, df_pred, col_t, col_v, now)
-    render_footer_downloads(stn)
+        c_chart, c_peaks = st.columns([3.5, 1], gap="small")
+        with c_chart:
+            chart_card()
+        with c_peaks:
+            render_next_peaks(stn, df_pred, col_t, col_v, now)
+    else:
+        chart_card()
+
+    render_sidebar_bottom(stn, df_pred, col_t, col_v, now)
 
 
 if __name__ == "__main__":

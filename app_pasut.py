@@ -47,7 +47,7 @@ TREN_NAIK_TURUN_TOLERANSI = 0.05
 TREN_JAM_KEDEPAN = 3
 FORECAST_WINDOW_HOURS = 24
 CHART_HEIGHT = 330          # px; naikkan jika layar lebih tinggi, turunkan untuk laptop kecil
-JUMLAH_PUNCAK = 3           # jumlah kartu "puncak prediksi berikutnya"
+JUMLAH_PUNCAK = 4           # jumlah kartu "puncak prediksi berikutnya"
 
 # Kolom yang dikenali pada berkas prediksi (sama seperti versi sebelumnya)
 KOLOM_WAKTU_PREDIKSI = ["tanggal_prediksi", "Waktu_WIB", "Waktu"]
@@ -213,7 +213,7 @@ CSS = """
 @media (prefers-reduced-motion:reduce){.live{animation:none}}
 
 /* Hero (satu baris): mistar | pembacaan | kartu */
-.hero{display:grid;grid-template-columns:196px minmax(250px,.85fr) minmax(340px,1.45fr);gap:22px;align-items:center;
+.hero{display:grid;grid-template-columns:196px minmax(400px,1.2fr) minmax(330px,1.1fr);gap:22px;align-items:center;
   background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 20px}
 .staff{position:relative;width:196px;height:196px}
 .staff__in{position:absolute;left:0;right:0;top:9px;bottom:9px}
@@ -273,21 +273,38 @@ CSS = """
 .acm__bar div{height:100%;border-radius:2px}
 .acm--empty{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 
-/* Fase bulan */
-.moonc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
-.moonc__top{display:flex;gap:12px;align-items:center}
-.moon{position:relative;width:44px;height:44px;flex:none;border-radius:50%;background:#16293F;overflow:hidden;
-  box-shadow:0 0 0 1px #2A4666}
+/* Fase bulan (di samping angka TMA) */
+.rd__top{display:flex;justify-content:flex-start;align-items:center;gap:44px;flex-wrap:wrap}
+.mw{display:flex;gap:16px;align-items:center}
+.mw__t{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mw__n{font:600 20px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.mw__s{font-size:12px;color:var(--muted)}
+.mw__tide{align-self:flex-start;font-size:12px;font-weight:600;padding:2px 9px;border-radius:5px}
+.mw__nx{font-size:12px;color:var(--muted);line-height:1.35}
+.mw__nx b{color:var(--text);font-weight:600}
+.moon{position:relative;width:104px;height:104px;flex:none;border-radius:50%;background:#16293F;overflow:hidden;
+  box-shadow:0 0 0 1px #2A4666,0 0 calc(10px + var(--g)*30px) rgba(232,238,245,calc(.08 + var(--g)*.28));
+  animation:breathe 7s ease-in-out infinite}
 .moon__half{position:absolute;top:0;bottom:0;width:50%;background:#E8EEF5}
-.moon__term{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);border-radius:50%}
-.moonc__n{font:600 19px/1.15 'Barlow Semi Condensed',sans-serif;color:var(--text)}
-.moonc__s{font-size:12px;color:var(--muted)}
-.moonc__tide{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:5px}
-.moonc__nx{display:flex;justify-content:space-between;gap:10px;margin-top:7px;font-size:12px;color:var(--muted);line-height:1.35}
-.moonc__nx b{color:var(--text);font-weight:600}
+.moon__dark,.moon__lit{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);border-radius:50%}
+.moon__dark{background:#16293F;width:var(--wd);animation:mdark 2.6s cubic-bezier(.35,.1,.25,1) both}
+.moon__lit{background:#E8EEF5;width:var(--wl);animation:mlit 2.6s cubic-bezier(.35,.1,.25,1) both}
+.moon__tex{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  mix-blend-mode:multiply;
+  background:radial-gradient(circle at 30% 34%,rgba(70,92,125,.30) 0 11%,transparent 12%),
+    radial-gradient(circle at 63% 26%,rgba(70,92,125,.24) 0 7%,transparent 8%),
+    radial-gradient(circle at 56% 62%,rgba(70,92,125,.28) 0 13%,transparent 14%),
+    radial-gradient(circle at 26% 72%,rgba(70,92,125,.22) 0 6%,transparent 7%),
+    radial-gradient(circle at 78% 55%,rgba(70,92,125,.20) 0 5%,transparent 6%)}
+/* Sapuan fase saat dimuat: bulan baru -> fase sekarang (bayangan menyusut, lalu sisi terang melebar) */
+@keyframes mdark{from{width:100%}to{width:var(--wd)}}
+@keyframes mlit{0%,50%{width:0%}to{width:var(--wl)}}
+@keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.1)}}
+@media (prefers-reduced-motion:reduce){.moon,.moon__dark,.moon__lit{animation:none}}
 
-@media (max-width:1200px){
-  .hero{grid-template-columns:196px 1fr}.tiles{grid-column:1 / -1}
+@media (max-width:1700px){
+  .hero{grid-template-columns:196px 1fr}
+  .tiles{grid-column:1 / -1;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 }
 @media (max-width:900px){
   .hero{grid-template-columns:1fr}.staff{margin:0 auto}.big{font-size:48px}.tiles{grid-column:auto}
@@ -392,6 +409,9 @@ def play_audio(file_path: str) -> None:
 SINODIK_HARI = 29.530588861
 DELTA_T_DETIK = 69.0                 # TT - UT, perkiraan untuk 2026
 UTC_OFFSET_WIB = timedelta(hours=7)
+# True = tampilan seperti dilihat dari belahan selatan (sisi terang bulan sabit awal di kiri).
+# Default False = gaya kalender umum (sabit awal terang di kanan).
+MOON_VIEW_SELATAN = False
 NAMA_FASE_ID = ["Bulan Baru", "Sabit Awal", "Kuartal Pertama", "Cembung Awal",
                 "Purnama", "Cembung Akhir", "Kuartal Akhir", "Sabit Akhir"]
 EPOCH_UNIX = datetime(1970, 1, 1)
@@ -498,30 +518,31 @@ def moon_info(now_wib: datetime) -> dict:
 
 def moon_disc_html(info: dict) -> str:
     f = info["illum"]
-    lebar = abs(1 - 2 * f) * 100
-    sisi = "right" if info["waxing"] else "left"
-    warna_term = "#16293F" if f < 0.5 else "#E8EEF5"
-    return (f'<div class="moon"><div class="moon__half" style="{sisi}:0"></div>'
-            f'<div class="moon__term" style="width:{lebar:.1f}%;background:{warna_term}"></div></div>')
+    w = abs(1 - 2 * f) * 100                      # lebar elips terminator (% diameter)
+    wd, wl = (w, 0.0) if f < 0.5 else (0.0, w)    # sabit: elips gelap; cembung: elips terang
+    sisi = "right" if (info["waxing"] != MOON_VIEW_SELATAN) else "left"
+    return (f'<div class="moon" role="img" aria-label="{info["nama"]}, iluminasi {f * 100:.0f}%" '
+            f'style="--wd:{wd:.1f}%;--wl:{wl:.1f}%;--g:{f:.2f}">'
+            f'<div class="moon__half" style="{sisi}:0"></div><div class="moon__dark"></div>'
+            f'<div class="moon__lit"></div><div class="moon__tex"></div></div>')
 
 
-def render_moon_card(now: datetime) -> None:
+def moon_widget_html(now: datetime) -> str:
     mi = moon_info(now)
-    chip_css = {"spring": "background:rgba(251,191,36,.16);color:#FCD34D",
-                "neap": "background:rgba(56,189,248,.14);color:#7DD3FC",
-                "mid": "background:rgba(147,169,193,.14);color:#93A9C1"}[mi["tide_key"]]
-    html('<div class="rh" style="margin:2px 0 0 2px">Fase bulan</div>')
-    html(
-        f"""
-        <div class="moonc">
-          <div class="moonc__top">{moon_disc_html(mi)}
-            <div><div class="moonc__n">{mi['nama']}</div>
-            <div class="moonc__s">Iluminasi {mi['illum'] * 100:.0f}%, umur {mi['umur']:.1f} hari</div></div></div>
-          <div class="moonc__tide" style="{chip_css}">{mi['tide']}</div>
-          <div class="moonc__nx"><span>Bulan baru<br><b>{mi['next_new']:%d} {BULAN_SINGKAT[mi['next_new'].month - 1]}, {mi['next_new']:%H:%M}</b></span>
-          <span>Purnama<br><b>{mi['next_full']:%d} {BULAN_SINGKAT[mi['next_full'].month - 1]}, {mi['next_full']:%H:%M}</b></span></div>
-        </div>
-        """
+    chip = {"spring": "background:rgba(251,191,36,.16);color:#FCD34D",
+            "neap": "background:rgba(56,189,248,.14);color:#7DD3FC",
+            "mid": "background:rgba(147,169,193,.14);color:#93A9C1"}[mi["tide_key"]]
+
+    def fmt(dt: datetime) -> str:
+        return f"{dt:%d} {BULAN_SINGKAT[dt.month - 1]}, {dt:%H:%M}"
+
+    return (
+        f'<div class="mw">{moon_disc_html(mi)}<div class="mw__t">'
+        f'<div class="mw__n">{mi["nama"]}</div>'
+        f'<div class="mw__s">Iluminasi {mi["illum"] * 100:.0f}%, umur {mi["umur"]:.1f} hari</div>'
+        f'<div class="mw__tide" style="{chip}">{mi["tide"]}</div>'
+        f'<div class="mw__nx">Bulan baru <b>{fmt(mi["next_new"])}</b><br>Purnama <b>{fmt(mi["next_full"])}</b></div>'
+        f'</div></div>'
     )
 
 
@@ -897,8 +918,10 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
         <div class="hero" style="{lv_vars(chip_level)}">
           {staff_html(stn, h_now, marks)}
           <div class="rd">
-            <div class="rl">{label}</div>
-            <div class="big">{big}<small>m</small></div>
+            <div class="rd__top">
+              <div><div class="rl">{label}</div><div class="big">{big}<small>m</small></div></div>
+              {moon_widget_html(now)}
+            </div>
             <div class="row"><span class="bd" style="{lv_vars(level)}">{LEVELS[level]['label']}</span>{delta}{meta}</div>
             <div class="pot">{msg}</div>
           </div>
@@ -1148,7 +1171,6 @@ def main() -> None:
         with c_chart:
             chart_card()
         with c_peaks:
-            render_moon_card(now)
             render_next_peaks(stn, df_pred, col_t, col_v, now)
     else:
         chart_card()

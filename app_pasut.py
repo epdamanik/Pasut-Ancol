@@ -49,6 +49,10 @@ FORECAST_WINDOW_HOURS = 24
 CHART_HEIGHT = 330          # px; naikkan jika layar lebih tinggi, turunkan untuk laptop kecil
 JUMLAH_PUNCAK = 4           # jumlah kartu "puncak prediksi berikutnya"
 
+# Data observasi digambar mulai N jam SEBELUM awal rentang grafik (sumbu x tetap dipotong di awal rentang),
+# supaya garis dan efek air tidak terlihat terpotong di tepi kiri. Tidak memengaruhi skala sumbu y.
+OBS_LOOKBACK_HOURS = 6
+
 # Efek air pada garis observasi (hanya sumber yang key-nya terdaftar di sini).
 # Warna isian sengaja biru (bukan warna garis) supaya terbaca sebagai air; identitas sumber tetap di garis + legenda.
 WATER_EFFECT_ALL = True            # True = semua sumber observasi dapat efek air yang sama
@@ -1172,27 +1176,44 @@ def _hex_to_rgb(color: str) -> tuple[int, int, int]:
 
 def add_water_fill(fig: go.Figure, dg: pd.DataFrame, y_floor: float) -> None:
     """Isian air di bawah garis observasi (hanya tampilan, data tidak diubah).
-    Digambar sebelum semua garis observasi agar tidak menutupi garis sumber lain."""
+    Digambar sebelum semua garis observasi agar tidak menutupi garis sumber lain.
+
+    Isian dibuat sebagai poligon tertutup per segmen data yang menyambung (dipisah di celah/NaN),
+    bukan fill='tonexty', supaya tidak muncul irisan diagonal di celah data."""
     wr, wg, wb = WATER_COLOR
     dr, dgc, db = WATER_DEEP_COLOR
     c_top = f"rgba({wr},{wg},{wb},{WATER_FILL_TOP_ALPHA})"
     c_mid = f"rgba({dr},{dgc},{db},{WATER_FILL_MID_ALPHA})"
     c_bot = f"rgba({dr},{dgc},{db},{WATER_FILL_BOTTOM_ALPHA})"
 
-    # Dasar tak terlihat di batas bawah sumbu y (NaN di celah data agar isian ikut terputus)
-    base_y = dg["nilai"].where(dg["nilai"].isna(), y_floor)
-    fig.add_trace(go.Scatter(
-        x=dg["waktu"], y=base_y, mode="lines", connectgaps=False,
-        line=dict(width=0, color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip",
-    ))
-    # Isian bergradasi: dasar transparan -> biru dalam -> cyan terang di permukaan
-    fig.add_trace(go.Scatter(
-        x=dg["waktu"], y=dg["nilai"], mode="lines", connectgaps=False,
-        line=dict(width=0, color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip",
-        fill="tonexty",
-        fillgradient=dict(type="vertical", colorscale=[[0.0, c_bot], [0.6, c_mid], [1.0, c_top]]),
-    ))
-    # Kilau tipis di permukaan air
+    xs: list = []
+    ys: list = []
+    seg_t: list = []
+    seg_v: list = []
+
+    def flush() -> None:
+        if len(seg_t) >= 2:
+            xs.extend(seg_t + seg_t[::-1] + [seg_t[0], None])
+            ys.extend(seg_v + [y_floor] * len(seg_t) + [seg_v[0], None])
+        seg_t.clear()
+        seg_v.clear()
+
+    for t, v in zip(dg["waktu"], dg["nilai"]):
+        if pd.isna(v):
+            flush()
+        else:
+            seg_t.append(pd.Timestamp(t).to_pydatetime())
+            seg_v.append(float(v))
+    flush()
+
+    if xs:
+        # Isian bergradasi: dasar transparan -> biru dalam -> cyan terang di permukaan
+        fig.add_trace(go.Scatter(
+            x=xs, y=ys, mode="lines", fill="toself", connectgaps=False,
+            line=dict(width=0, color="rgba(0,0,0,0)"), showlegend=False, hoverinfo="skip",
+            fillgradient=dict(type="vertical", colorscale=[[0.0, c_bot], [0.6, c_mid], [1.0, c_top]]),
+        ))
+    # Kilau tipis di permukaan air (ikut terputus di celah data, sama seperti garisnya)
     fig.add_trace(go.Scatter(
         x=dg["waktu"], y=dg["nilai"], mode="lines", connectgaps=False,
         line=dict(color=f"rgba(190,235,255,{WATER_SURFACE_ALPHA})", width=WATER_SURFACE_WIDTH),
@@ -1220,11 +1241,14 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
             plot = None
 
     obs_series = []
+    obs_draw: dict[str, pd.DataFrame] = {}      # data untuk digambar (dengan buffer mundur di awal rentang)
+    t_buf = t_start - timedelta(hours=OBS_LOOKBACK_HOURS)
     for src in stn.obs:
-        dh = load_history(src, stn)
-        dh = dh[(dh["waktu"] >= t_start) & (dh["waktu"] <= t_end)]
+        dfull = load_history(src, stn)
+        dh = dfull[(dfull["waktu"] >= t_start) & (dfull["waktu"] <= t_end)]
         if not dh.empty:
             obs_series.append((src, dh))
+            obs_draw[src.key] = dfull[(dfull["waktu"] >= t_buf) & (dfull["waktu"] <= t_end)]
 
     if plot is None and not obs_series:
         return None
@@ -1259,7 +1283,7 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
             hovertemplate="%{y:.2f} m",
         ))
 
-    gapped = [(src, break_gaps(dh, stn.gap_min)) for src, dh in obs_series]
+    gapped = [(src, break_gaps(obs_draw[src.key], stn.gap_min)) for src, _ in obs_series]
     for src, dg in gapped:                       # isian air dulu (lapisan paling bawah)
         if WATER_EFFECT_ALL or src.key in WATER_EFFECT_KEYS:
             add_water_fill(fig, dg, y_lo)

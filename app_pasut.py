@@ -43,6 +43,9 @@ FILE_LOGO = "logo-bmkg-transparan.png"
 FILE_AUDIO_AWAS = "AWAS ROB.mp3"
 FILE_AUDIO_WASPADA = "waspada ROB.mp3"
 
+# False = expander "Unduh data" disembunyikan (mode stakeholder). True = tampil (mode internal/dapur).
+ENABLE_DOWNLOAD = False
+
 TREN_NAIK_TURUN_TOLERANSI = 0.05
 TREN_JAM_KEDEPAN = 3
 FORECAST_WINDOW_HOURS = 24
@@ -625,7 +628,6 @@ def moon_widget_html(now: datetime) -> str:
     )
 
 
-
 # =========================================================================
 # 3c. FAKTOR ASTRONOMIS BULAN (jarak, perigee/apogee, deklinasi), hitungan lokal tanpa API
 #     Suku utama teori ELP-2000/82 versi ringkas Meeus "Astronomical Algorithms" bab 47
@@ -1011,15 +1013,17 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
             st.cache_data.clear()
             st.rerun()
 
-        with st.expander("Unduh data"):
-            for src in stn.obs:
-                label = f"Data {src.short} (CSV)"
-                if os.path.exists(src.path):
-                    with open(src.path, "rb") as f:
-                        st.download_button(label, f.read(), src.download_name, mime="text/csv",
-                                           use_container_width=True, key=f"dl_{stn.key}_{src.key}")
-                else:
-                    st.button(label, disabled=True, use_container_width=True, key=f"na_{stn.key}_{src.key}")
+        # --- Unduh data (disembunyikan untuk stakeholder; nyalakan lewat ENABLE_DOWNLOAD) ---
+        if ENABLE_DOWNLOAD:
+            with st.expander("Unduh data"):
+                for src in stn.obs:
+                    label = f"Data {src.short} (CSV)"
+                    if os.path.exists(src.path):
+                        with open(src.path, "rb") as f:
+                            st.download_button(label, f.read(), src.download_name, mime="text/csv",
+                                               use_container_width=True, key=f"dl_{stn.key}_{src.key}")
+                    else:
+                        st.button(label, disabled=True, use_container_width=True, key=f"na_{stn.key}_{src.key}")
 
         with st.expander("Sumber data"):
             obs_list = "".join(f"{x}<br>" for x in stn.sumber_obs)

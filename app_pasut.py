@@ -150,8 +150,8 @@ STATIONS: dict[str, Station] = {
         thr_waspada=2.0, thr_awas=2.1, thr_resmi=False, audio=False,
         stale_min=150, gap_min=150, valid=(0.0, 3.5), gauge=(0.6, 2.4),
         web_url=None,
-        sumber_prediksi="Analisis harmonik, resolusi 10 menit.",
-        sumber_obs=("Telemetri PUSHIDROSAL (rata-rata median per jam)",),
+        sumber_prediksi="Analisis harmonik Psdsng durut Cirebon 2026 s.d. 2027.",
+        sumber_obs=("Telemetri PUSHIDROSAL Stasiun Cirbeon."),
     ),
 }
 

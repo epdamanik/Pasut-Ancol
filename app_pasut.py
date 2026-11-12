@@ -129,7 +129,7 @@ STATIONS: dict[str, Station] = {
         thr_waspada=2.3, thr_awas=2.5, thr_resmi=True, audio=True,
         stale_min=90, gap_min=90, valid=(0.0, 3.5), gauge=(1.0, 2.8),
         web_url="https://bmkgtanjungpriok.info/",
-        sumber_prediksi="Analisis harmonik data TMA Pasar Ikan I (DSDA) tahun 2025.",
+        sumber_prediksi="Analisis harmonik data TMA Pasar Ikan I (DSDA) tahun 2025 s.d. 2027.",
         sumber_obs=("AWS Maritim Tanjung Priok (BMKG)", "Pintu Air Pasar Ikan I (DSDA)"),
     ),
     "cirebon": Station(

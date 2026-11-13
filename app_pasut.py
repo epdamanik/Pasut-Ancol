@@ -1,8 +1,9 @@
 """
 Dashboard Monitoring Tinggi Muka Air (TMA) Real-Time - BMKG Maritim.
 
-Stasiun: Tanjung Priok (prediksi harmonik + AWS BMKG + Pintu Air Pasar Ikan)
-         Cirebon       (prediksi harmonik + telemetri PUSHIDROSAL)
+Stasiun: Tanjung Priok     (prediksi harmonik + AWS BMKG + Pintu Air Pasar Ikan)
+         Cirebon           (prediksi harmonik + telemetri PUSHIDROSAL)
+         Kepulauan Seribu  (prediksi harmonik UTide + AWS Maritim BMKG)
 
 Tampilan "Control Room" (gelap), tata letak SATU LAYAR tanpa scroll: area utama = status,
 grafik, puncak prediksi; sidebar = stasiun, rentang, verifikasi bulanan, unduhan, sumber.
@@ -11,6 +12,7 @@ status AWAS/WASPADA + audio, ringkasan harian, KPI + tren, grafik interaktif,
 evaluasi akurasi bulanan (RMSE, MAE, %Akurasi), unduhan CSV, refresh manual.
 
 Menambah stasiun baru = tambah satu entri `Station(...)` di STATIONS.
+Ambang waspada/awas boleh None (belum ditetapkan): dashboard tampil mode observasi tanpa status rob.
 """
 
 from __future__ import annotations
@@ -103,8 +105,8 @@ class Station:
     judul: str
     prediksi_candidates: tuple[str, ...]   # berkas pertama yang ada dipakai
     obs: tuple[ObsSource, ...]
-    thr_waspada: float
-    thr_awas: float
+    thr_waspada: Optional[float]           # None = ambang belum ditetapkan (mode observasi saja)
+    thr_awas: Optional[float]
     thr_resmi: bool                        # False = ambang sementara
     audio: bool                            # bunyikan sirine hanya jika ambang resmi
     stale_min: int                         # observasi lebih tua dari ini = "tertunda"
@@ -151,7 +153,31 @@ STATIONS: dict[str, Station] = {
         stale_min=150, gap_min=150, valid=(0.0, 3.5), gauge=(0.6, 2.4),
         web_url=None,
         sumber_prediksi="Analisis harmonik Psdsng durut Cirebon 2026 s.d. 2027.",
-        sumber_obs=("Telemetri PUSHIDROSAL Stasiun Cirebon."),
+        sumber_obs=("Telemetri PUSHIDROSAL Stasiun Cirebon.",),
+    ),
+    "seribu": Station(
+        key="seribu",
+        nama="Kepulauan Seribu",
+        judul="Water Level Monitoring",
+        prediksi_candidates=(
+            "data/seribu/prediksi_pasut_kepseribu_2026.xlsx",
+            "prediksi_pasut_kepseribu_2026.xlsx",
+        ),
+        obs=(
+            ObsSource("aws", "AWS Kep. Seribu", "AWS",
+                      "data/seribu/history_aws_kepseribu.csv", "#2DD4BF", "KepSeribu.csv"),
+        ),
+        # Ambang BELUM ditetapkan: None = dashboard tampil mode observasi (tanpa status rob, tanpa sirine).
+        # Setelah ada nilainya: hapus baris "None", buka komentar baris di bawahnya, sesuaikan angkanya,
+        # lalu bila resmi set thr_resmi=True dan audio=True.
+        thr_waspada=None, thr_awas=None,
+        # thr_waspada=2.0, thr_awas=2.2,
+        thr_resmi=False, audio=False,
+        stale_min=90, gap_min=90, valid=(0.0, 3.5),
+        gauge=(1.0, 2.8),   # sesuaikan dengan min/max prediksi Kep. Seribu
+        web_url=None,
+        sumber_prediksi="Analisis harmonik (UTide) data AWS Maritim Kep. Seribu tahun 2026.",
+        sumber_obs=("AWS Maritim Kepulauan Seribu (BMKG)",),
     ),
 }
 
@@ -166,6 +192,8 @@ LEVELS = {
     "aman": {"label": "AMAN", "color": "#34D399", "ink": "#04281C", "soft": "rgba(52,211,153,.14)"},
     "waspada": {"label": "WASPADA", "color": "#FBBF24", "ink": "#2B1A00", "soft": "rgba(251,191,36,.16)"},
     "awas": {"label": "AWAS", "color": "#F87171", "ink": "#2D0606", "soft": "rgba(248,113,113,.18)"},
+    # Level netral: dipakai stasiun yang ambangnya belum ditetapkan (bukan bagian dari LEVEL_ORDER)
+    "netral": {"label": "OBSERVASI", "color": "#93A9C1", "ink": "#08182A", "soft": "rgba(147,169,193,.14)"},
 }
 LEVEL_ORDER = ["aman", "waspada", "awas"]
 
@@ -449,8 +477,13 @@ def fmt_countdown(delta: timedelta) -> str:
     return f"{jam} j" if jam else f"{menit} m"
 
 
+def has_thr(stn: Station) -> bool:
+    """True bila ambang waspada DAN awas sudah ditetapkan untuk stasiun ini."""
+    return stn.thr_waspada is not None and stn.thr_awas is not None
+
+
 def classify(value: Optional[float], stn: Station) -> Optional[str]:
-    if value is None or pd.isna(value):
+    if value is None or pd.isna(value) or not has_thr(stn):
         return None
     if value >= stn.thr_awas:
         return "awas"
@@ -923,7 +956,12 @@ def render_sidebar_top(sekarang: datetime, now: datetime) -> tuple[Station, date
         cards = ""
         for s in STATIONS.values():
             obs_ok = [(src, o) for src in s.obs if (o := latest_obs(src, s, now)) is not None]
-            lvl = highest([classify(o.value, s) for _, o in obs_ok]) if obs_ok else None
+            if not obs_ok:
+                lvl = None
+            elif has_thr(s):
+                lvl = highest([classify(o.value, s) for _, o in obs_ok])
+            else:
+                lvl = "netral"          # ambang belum ditetapkan: badge netral "OBSERVASI"
             chip = f'<span class="lv" style="{lv_vars(lvl)}">{LEVELS[lvl]["label"]}</span>' if lvl else ""
             if obs_ok:
                 src, o = obs_ok[0]
@@ -991,19 +1029,24 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
             html(cards)
 
         # --- Ambang ---
-        sementara = "" if stn.thr_resmi else " (sementara)"
-        html(
-            f"""
-            <div class="rh">Ambang status rob{sementara}</div>
-            <div class="thr">
-              <span><i style="background:{LEVELS['waspada']['color']}"></i>Waspada {stn.thr_waspada:.2f} m</span>
-              <span><i style="background:{LEVELS['awas']['color']}"></i>Awas {stn.thr_awas:.2f} m</span>
-            </div>
-            """
-        )
-        if not stn.thr_resmi:
-            html('<div class="note"><b>Ambang belum resmi</b>, diturunkan dari data historis. '
-                 'Sirine nonaktif sampai ambang resmi dipasang.</div>')
+        if has_thr(stn):
+            sementara = "" if stn.thr_resmi else " (sementara)"
+            html(
+                f"""
+                <div class="rh">Ambang status rob{sementara}</div>
+                <div class="thr">
+                  <span><i style="background:{LEVELS['waspada']['color']}"></i>Waspada {stn.thr_waspada:.2f} m</span>
+                  <span><i style="background:{LEVELS['awas']['color']}"></i>Awas {stn.thr_awas:.2f} m</span>
+                </div>
+                """
+            )
+            if not stn.thr_resmi:
+                html('<div class="note"><b>Ambang belum resmi</b>, diturunkan dari data historis. '
+                     'Sirine nonaktif sampai ambang resmi dipasang.</div>')
+        else:
+            html('<div class="rh">Ambang status rob</div>'
+                 '<div class="note"><b>Belum ditetapkan.</b> Dashboard menampilkan observasi dan prediksi '
+                 'tanpa status rob. Sirine nonaktif.</div>')
 
         # --- Aksi ---
         bcols = st.columns(2 if stn.web_url else 1)
@@ -1065,24 +1108,28 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
     def top(v: float) -> float:
         return max(0.0, min(100.0, (1 - (v - lo) / (hi - lo)) * 100))
 
-    z_w, z_a = top(stn.thr_waspada), top(stn.thr_awas)
-    zones = (
-        f'<div class="staff__z" style="top:{z_a:.1f}%;height:{z_w - z_a:.1f}%;background:#B7791F"></div>'
-        f'<div class="staff__z" style="top:0;height:{z_a:.1f}%;background:#C2504F"></div>'
-    )
+    # Zona dan label ambang hanya digambar bila ambang sudah ditetapkan
+    z_w = z_a = None
+    zones = labels = ""
+    if has_thr(stn):
+        z_w, z_a = top(stn.thr_waspada), top(stn.thr_awas)
+        zones = (
+            f'<div class="staff__z" style="top:{z_a:.1f}%;height:{z_w - z_a:.1f}%;background:#B7791F"></div>'
+            f'<div class="staff__z" style="top:0;height:{z_a:.1f}%;background:#C2504F"></div>'
+        )
+        labels = (
+            f'<div class="staff__thr" style="top:{z_w:.1f}%;color:{LEVELS["waspada"]["color"]}">Waspada</div>'
+            f'<div class="staff__thr" style="top:{z_a:.1f}%;color:{LEVELS["awas"]["color"]}">Awas</div>'
+        )
     ticks, v = "", np.ceil(lo * 5) / 5
     while v <= hi + 1e-9:
         ticks += f'<div class="staff__tick" style="top:{top(v):.1f}%">{v:.1f}</div>'
         v += 0.2
-    labels = (
-        f'<div class="staff__thr" style="top:{z_w:.1f}%;color:{LEVELS["waspada"]["color"]}">Waspada</div>'
-        f'<div class="staff__thr" style="top:{z_a:.1f}%;color:{LEVELS["awas"]["color"]}">Awas</div>'
-    )
     pred = ""
     if h_now is not None:
         tp = top(h_now)
         # Bila dekat dengan label ambang, label "Prediksi" dipindah ke kolom kanan (garis diperpanjang)
-        collide = any(abs(tp - z) < 9 for z in (z_w, z_a))
+        collide = any(abs(tp - z) < 9 for z in (z_w, z_a) if z is not None)
         line_w, lab_x = (96, 154) if collide else (36, 94)
         pred = (f'<div class="staff__pred" style="top:{tp:.1f}%;width:{line_w}px"></div>'
                 f'<div class="staff__plab" style="top:{tp:.1f}%;left:{lab_x}px">Prediksi</div>')
@@ -1102,7 +1149,8 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
     for src in stn.obs:
         o = obs[src.key]
         readings[src.short] = o.value if o else None
-    level = highest([classify(v, stn) for v in readings.values()])
+    thr_ok = has_thr(stn)
+    level = highest([classify(v, stn) for v in readings.values()]) if thr_ok else "netral"
     triggered = [n for n, v in readings.items() if v is not None and classify(v, stn) == level]
 
     # Prediksi 24 jam ke depan + ringkasan harian
@@ -1140,7 +1188,10 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
         big, label, delta, meta = "N/A", "Data tidak tersedia", "", ""
 
     # Kalimat status
-    if level != "aman":
+    if not thr_ok:
+        msg = "Ambang waspada/awas belum ditetapkan, status rob tidak dihitung."
+        chip_level = "netral"
+    elif level != "aman":
         msg = f"Ambang {LEVELS[level]['label'].lower()} terlampaui pada: {', '.join(triggered)}."
         chip_level = level
     elif peak_level and peak_level != "aman":
@@ -1336,21 +1387,23 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
     vmin = min(float(s.min()) for s in all_vals)
     vmax = max(float(s.max()) for s in all_vals)
     y_lo = np.floor((vmin - 0.2) * 10) / 10
-    y_hi = max(stn.thr_awas + 0.2, vmax + 0.2)
+    y_hi = max(stn.thr_awas + 0.2, vmax + 0.2) if has_thr(stn) else vmax + 0.2
 
     fig = go.Figure()
 
-    fig.add_hrect(y0=stn.thr_waspada, y1=stn.thr_awas, fillcolor=LEVELS["waspada"]["color"],
-                  opacity=0.12, line_width=0, layer="below")
-    fig.add_hrect(y0=stn.thr_awas, y1=y_hi, fillcolor=LEVELS["awas"]["color"],
-                  opacity=0.13, line_width=0, layer="below")
-    suffix = "" if stn.thr_resmi else " (sementara)"
-    for y, key, text in [(stn.thr_waspada, "waspada", f"Waspada {stn.thr_waspada:.2f} m{suffix}"),
-                         (stn.thr_awas, "awas", f"Awas {stn.thr_awas:.2f} m{suffix}")]:
-        c = LEVELS[key]["color"]
-        fig.add_hline(y=y, line_color=c, line_width=1, opacity=0.8)
-        fig.add_annotation(xref="paper", x=0.005, yref="y", y=y, text=text, showarrow=False,
-                           xanchor="left", yanchor="bottom", font=dict(size=11, color=c))
+    # Zona dan garis ambang hanya digambar bila ambang sudah ditetapkan
+    if has_thr(stn):
+        fig.add_hrect(y0=stn.thr_waspada, y1=stn.thr_awas, fillcolor=LEVELS["waspada"]["color"],
+                      opacity=0.12, line_width=0, layer="below")
+        fig.add_hrect(y0=stn.thr_awas, y1=y_hi, fillcolor=LEVELS["awas"]["color"],
+                      opacity=0.13, line_width=0, layer="below")
+        suffix = "" if stn.thr_resmi else " (sementara)"
+        for y, key, text in [(stn.thr_waspada, "waspada", f"Waspada {stn.thr_waspada:.2f} m{suffix}"),
+                             (stn.thr_awas, "awas", f"Awas {stn.thr_awas:.2f} m{suffix}")]:
+            c = LEVELS[key]["color"]
+            fig.add_hline(y=y, line_color=c, line_width=1, opacity=0.8)
+            fig.add_annotation(xref="paper", x=0.005, yref="y", y=y, text=text, showarrow=False,
+                               xanchor="left", yanchor="bottom", font=dict(size=11, color=c))
 
     if t_start <= now <= t_end:
         fig.add_vrect(x0=now, x1=t_end, fillcolor=COLORS["sea"], opacity=0.05, line_width=0, layer="below")
@@ -1442,7 +1495,7 @@ def render_next_peaks(stn: Station, df_pred: pd.DataFrame, col_t: str, col_v: st
     html('<div class="rh" style="margin:2px 0 0 2px">Puncak prediksi berikutnya</div>')
     cards = ""
     for label, t, v in peaks:
-        lvl = classify(v, stn) or "aman"
+        lvl = classify(v, stn) or "netral"      # "netral" bila ambang belum ditetapkan
         cards += (
             f'<div class="pc"><div><div class="pd">{label}, {t:%H:%M} WIB</div>'
             f'<div class="pv">{v:.2f}<small>m</small></div></div>'

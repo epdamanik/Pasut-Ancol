@@ -884,9 +884,14 @@ def _read_history(path: str, mtime: float, vmin: float, vmax: float) -> pd.DataF
     return d.sort_values("waktu").drop_duplicates("waktu", keep="last").reset_index(drop=True)
 
 
+def _empty_history() -> pd.DataFrame:
+    """DataFrame kosong dengan dtype benar (datetime64 + float), supaya .dt dan perbandingan waktu tidak error."""
+    return pd.DataFrame({"waktu": pd.Series(dtype="datetime64[ns]"), "nilai": pd.Series(dtype="float64")})
+
+
 def load_history(src: ObsSource, stn: Station) -> pd.DataFrame:
     if not os.path.exists(src.path):
-        return pd.DataFrame(columns=["waktu", "nilai"])
+        return _empty_history()
     return _read_history(src.path, os.path.getmtime(src.path), stn.valid[0], stn.valid[1])
 
 

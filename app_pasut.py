@@ -342,20 +342,34 @@ CSS = """
 .mw__tide{align-self:flex-start;font-size:12px;font-weight:600;padding:2px 9px;border-radius:5px}
 .mw__nx{font-size:12px;color:var(--muted);line-height:1.35}
 .mw__nx b{color:var(--text);font-weight:600}
-.moon{position:relative;width:104px;height:104px;flex:none;border-radius:50%;background:#16293F;overflow:hidden;
-  box-shadow:0 0 0 1px #2A4666,0 0 calc(10px + var(--g)*30px) rgba(232,238,245,calc(.08 + var(--g)*.28));
+.moon{--moon-lit:#E3ECF7;--moon-dark:#14263B;position:relative;width:104px;height:104px;flex:none;border-radius:50%;
+  background:var(--moon-dark);overflow:hidden;
+  box-shadow:0 0 0 1px #2A4666,
+    0 0 calc(14px + var(--g)*26px) rgba(190,222,255,calc(.14 + var(--g)*.34)),
+    0 0 calc(42px + var(--g)*44px) rgba(110,170,250,calc(.05 + var(--g)*.14));
   animation:breathe 7s ease-in-out infinite}
-.moon__half{position:absolute;top:0;bottom:0;width:50%;background:#E8EEF5}
-.moon__dark,.moon__lit{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);border-radius:50%}
-.moon__dark{background:#16293F;width:var(--wd);animation:mdark 2.6s cubic-bezier(.35,.1,.25,1) both}
-.moon__lit{background:#E8EEF5;width:var(--wl);animation:mlit 2.6s cubic-bezier(.35,.1,.25,1) both}
+.moon__half{position:absolute;top:0;bottom:0;width:50%;background:var(--moon-lit)}
+.moon__dark,.moon__lit{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);border-radius:50%;
+  filter:blur(1.2px)}
+.moon__dark{background:var(--moon-dark);width:var(--wd);animation:mdark 2.6s cubic-bezier(.35,.1,.25,1) both}
+.moon__lit{background:var(--moon-lit);width:var(--wl);animation:mlit 2.6s cubic-bezier(.35,.1,.25,1) both}
+/* Tekstur laut/kawah: tepi lembut, bukan lingkaran keras */
 .moon__tex{position:absolute;inset:0;border-radius:50%;pointer-events:none;
   mix-blend-mode:multiply;
-  background:radial-gradient(circle at 30% 34%,rgba(70,92,125,.30) 0 11%,transparent 12%),
-    radial-gradient(circle at 63% 26%,rgba(70,92,125,.24) 0 7%,transparent 8%),
-    radial-gradient(circle at 56% 62%,rgba(70,92,125,.28) 0 13%,transparent 14%),
-    radial-gradient(circle at 26% 72%,rgba(70,92,125,.22) 0 6%,transparent 7%),
-    radial-gradient(circle at 78% 55%,rgba(70,92,125,.20) 0 5%,transparent 6%)}
+  background:radial-gradient(circle at 30% 34%,rgba(70,92,125,.34) 0,rgba(70,92,125,.18) 8%,transparent 14%),
+    radial-gradient(circle at 63% 26%,rgba(70,92,125,.28) 0,rgba(70,92,125,.14) 5%,transparent 9%),
+    radial-gradient(circle at 56% 62%,rgba(70,92,125,.32) 0,rgba(70,92,125,.16) 9%,transparent 16%),
+    radial-gradient(circle at 26% 72%,rgba(70,92,125,.26) 0,rgba(70,92,125,.12) 4%,transparent 8%),
+    radial-gradient(circle at 78% 55%,rgba(70,92,125,.24) 0,rgba(70,92,125,.12) 4%,transparent 7%)}
+/* Earthshine: sisi gelap diberi semburat biru samar (blend screen: sisi terang tidak terpengaruh) */
+.moon__earth{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(circle at 50% 50%,rgba(96,146,206,.26) 0,rgba(96,146,206,.12) 62%,rgba(96,146,206,.04) 100%)}
+/* Kilau cahaya matahari di sisi terang (soft-light: hampir tak memengaruhi sisi gelap); --lx = posisi sisi terang */
+.moon__shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:soft-light;
+  background:radial-gradient(circle 52px at var(--lx) 42%,rgba(255,255,255,.95) 0,rgba(255,255,255,.4) 45%,rgba(255,255,255,0) 100%)}
+/* Limb darkening: tepi piringan lebih gelap sehingga tampak seperti bola, bukan cakram datar */
+.moon::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 50% 50%,rgba(8,22,40,0) 52%,rgba(8,22,40,.5) 100%)}
 /* Sapuan fase saat dimuat: bulan baru -> fase sekarang (bayangan menyusut, lalu sisi terang melebar) */
 @keyframes mdark{from{width:100%}to{width:var(--wd)}}
 @keyframes mlit{0%,50%{width:0%}to{width:var(--wl)}}
@@ -636,10 +650,12 @@ def moon_disc_html(info: dict) -> str:
     w = abs(1 - 2 * f) * 100                      # lebar elips terminator (% diameter)
     wd, wl = (w, 0.0) if f < 0.5 else (0.0, w)    # sabit: elips gelap; cembung: elips terang
     sisi = "right" if (info["waxing"] != MOON_VIEW_SELATAN) else "left"
+    lx = 78 if sisi == "right" else 22            # posisi horizontal kilau cahaya (% lebar piringan)
     return (f'<div class="moon" role="img" aria-label="{info["nama"]}, iluminasi {f * 100:.0f}%" '
-            f'style="--wd:{wd:.1f}%;--wl:{wl:.1f}%;--g:{f:.2f}">'
+            f'style="--wd:{wd:.1f}%;--wl:{wl:.1f}%;--g:{f:.2f};--lx:{lx}%">'
             f'<div class="moon__half" style="{sisi}:0"></div><div class="moon__dark"></div>'
-            f'<div class="moon__lit"></div><div class="moon__tex"></div></div>')
+            f'<div class="moon__lit"></div><div class="moon__tex"></div>'
+            f'<div class="moon__earth"></div><div class="moon__shine"></div></div>')
 
 
 def moon_widget_html(now: datetime) -> str:

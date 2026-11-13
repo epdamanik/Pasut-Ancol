@@ -6,3 +6,4 @@ pytz
 selenium
 webdriver-manager
 streamlit-autorefresh
+requests

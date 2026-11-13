@@ -22,7 +22,7 @@ import csv
 import math
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Optional
 
@@ -98,6 +98,13 @@ class ObsSource:
     download_name: str
 
 
+# Pilihan datum tampilan: "Datum sensor" = nol alat (sesuai pembacaan); LAT = muka surutan (nol navigasi).
+# LAT = pembacaan sensor - lat_offset. Konversi HANYA di lapisan tampilan (observasi, prediksi, ambang, mistar
+# digeser sama besar), sehingga status AWAS/WASPADA dan sirine tidak berubah.
+DATUM_SENSOR = "Datum sensor"
+DATUM_LAT = "LAT (navigasi)"
+
+
 @dataclass(frozen=True)
 class Station:
     key: str
@@ -116,6 +123,9 @@ class Station:
     web_url: Optional[str]
     sumber_prediksi: str
     sumber_obs: tuple[str, ...]
+    lat_offset: Optional[float] = None     # muka surutan perkiraan (m, di datum sensor); None = opsi LAT tidak tersedia
+    shift: float = 0.0                     # (internal) offset yang sedang diterapkan pada tampilan
+    datum: str = "Sensor (nol alat)"       # (internal) label datum yang sedang tampil
 
 
 STATIONS: dict[str, Station] = {
@@ -123,7 +133,8 @@ STATIONS: dict[str, Station] = {
         key="priok",
         nama="Tanjung Priok",
         judul="Water Level Monitoring",
-        prediksi_candidates=("prediksi_pasut_ancol_2026_FINAL_WIB.xlsx",),
+        prediksi_candidates=("prediksi_pasut_ancol_2026_FINAL_WIB.xlsx",
+                             "prediksi_pasut_ancol_2026_FINAL_WIB.csv"),
         obs=(
             ObsSource("aws", "AWS Tj. Priok", "AWS", "history_aws_priok.csv", "#A78BFA", "AWS.csv"),
             ObsSource("bpbd", "TMA Psr. Ikan", "Pasar Ikan", "history_bpbd_pasarikan.csv", "#FBBF24", "Pasarikan.csv"),
@@ -133,6 +144,7 @@ STATIONS: dict[str, Station] = {
         web_url="https://bmkgtanjungpriok.info/",
         sumber_prediksi="Analisis harmonik data TMA Pasar Ikan I (DSDA) tahun 2025 s.d. 2027.",
         sumber_obs=("AWS Maritim Tanjung Priok (BMKG)", "Pintu Air Pasar Ikan I (DSDA)"),
+        lat_offset=1.1,    # sama untuk AWS dan Pasar Ikan
     ),
     "cirebon": Station(
         key="cirebon",
@@ -154,6 +166,7 @@ STATIONS: dict[str, Station] = {
         web_url=None,
         sumber_prediksi="Analisis harmonik Psdsng durut Cirebon 2026 s.d. 2027.",
         sumber_obs=("Telemetri PUSHIDROSAL Stasiun Cirebon.",),
+        lat_offset=0.71,   # SEMENTARA: minimum data historis; ganti dengan LAT hasil harmonik bila ada
     ),
     "seribu": Station(
         key="seribu",
@@ -178,6 +191,7 @@ STATIONS: dict[str, Station] = {
         web_url=None,
         sumber_prediksi="Analisis harmonik (UTide) data AWS Maritim Kep. Seribu tahun 2026.",
         sumber_obs=("AWS Maritim Kepulauan Seribu (BMKG)",),
+        lat_offset=0.86,   # SEMENTARA: minimum observasi Jan-Nov 2026; ganti dengan LAT hasil harmonik bila ada
     ),
 }
 
@@ -509,6 +523,21 @@ def classify(value: Optional[float], stn: Station) -> Optional[str]:
 def highest(levels: list[Optional[str]]) -> str:
     valid = [lv for lv in levels if lv]
     return max(valid, key=LEVEL_ORDER.index) if valid else "aman"
+
+
+def with_datum(stn: Station, mode: str) -> Station:
+    """Salinan stasiun yang dikonversi ke datum LAT bila dipilih (ambang dan mistar ikut digeser)."""
+    if mode != DATUM_LAT:
+        return stn
+    off = stn.lat_offset
+    if off is None:
+        return replace(stn, datum="Sensor (LAT belum tersedia)")
+    return replace(
+        stn, shift=off, datum="LAT (perkiraan)",
+        thr_waspada=None if stn.thr_waspada is None else stn.thr_waspada - off,
+        thr_awas=None if stn.thr_awas is None else stn.thr_awas - off,
+        gauge=(stn.gauge[0] - off, stn.gauge[1] - off),
+    )
 
 
 def logo_b64() -> Optional[str]:
@@ -905,10 +934,15 @@ def _empty_history() -> pd.DataFrame:
     return pd.DataFrame({"waktu": pd.Series(dtype="datetime64[ns]"), "nilai": pd.Series(dtype="float64")})
 
 
-def load_history(src: ObsSource, stn: Station) -> pd.DataFrame:
+def load_history(src: ObsSource, stn: Station, raw: bool = False) -> pd.DataFrame:
+    """raw=True: datum sensor asli (dipakai verifikasi). Default: ikut datum tampilan (stn.shift)."""
     if not os.path.exists(src.path):
         return _empty_history()
-    return _read_history(src.path, os.path.getmtime(src.path), stn.valid[0], stn.valid[1])
+    d = _read_history(src.path, os.path.getmtime(src.path), stn.valid[0], stn.valid[1])
+    if stn.shift and not raw:
+        d = d.copy()                      # hasil cache tidak boleh diubah langsung
+        d["nilai"] = d["nilai"] - stn.shift
+    return d
 
 
 def break_gaps(d: pd.DataFrame, minutes: int) -> pd.DataFrame:
@@ -944,11 +978,15 @@ def _read_prediction(path: str, mtime: float) -> tuple[Optional[pd.DataFrame], O
     return df.dropna().sort_values(t_col).reset_index(drop=True), t_col, v_col
 
 
-def load_prediction(stn: Station) -> tuple[Optional[pd.DataFrame], Optional[str], Optional[str]]:
+def load_prediction(stn: Station, raw: bool = False) -> tuple[Optional[pd.DataFrame], Optional[str], Optional[str]]:
     path = next((p for p in stn.prediksi_candidates if os.path.exists(p)), None)
     if path is None:
         return None, None, None
-    return _read_prediction(path, os.path.getmtime(path))
+    df, t_col, v_col = _read_prediction(path, os.path.getmtime(path))
+    if df is not None and stn.shift and not raw:
+        df = df.copy()                    # hasil cache tidak boleh diubah langsung
+        df[v_col] = df[v_col] - stn.shift
+    return df, t_col, v_col
 
 
 def nearest_value(df: pd.DataFrame, col_t: str, col_v: str, target: datetime,
@@ -971,11 +1009,24 @@ def render_sidebar_top(sekarang: datetime, now: datetime) -> tuple[Station, date
 
         key = st.selectbox("Pilih stasiun", list(STATIONS), format_func=lambda k: STATIONS[k].nama,
                            label_visibility="collapsed")
-        stn = STATIONS[key]
+        stn_raw = STATIONS[key]
 
-        # Ringkasan semua stasiun (hanya observasi terakhir, tanpa memuat prediksi)
+        html('<div class="rh">Datum ketinggian</div>')
+        mode = st.radio("Datum ketinggian", [DATUM_SENSOR, DATUM_LAT], horizontal=True, key="datum_mode",
+                        label_visibility="collapsed",
+                        help="Datum sensor: nol alat, sesuai pembacaan. LAT: muka surutan (nol navigasi), "
+                             "dihitung dari pembacaan sensor dikurangi offset stasiun.")
+        if mode == DATUM_LAT:
+            if stn_raw.lat_offset is None:
+                html('<div class="note">LAT belum tersedia untuk stasiun ini, ditampilkan di datum sensor.</div>')
+            else:
+                html(f'<div class="note">LAT = pembacaan sensor <b>&minus; {stn_raw.lat_offset:.2f} m</b> '
+                     f'(perkiraan). Status rob tidak berubah.</div>')
+        stn = with_datum(stn_raw, mode)
+
+        # Ringkasan semua stasiun (hanya observasi terakhir, tanpa memuat prediksi); ikut datum terpilih
         cards = ""
-        for s in STATIONS.values():
+        for s in (with_datum(x, mode) for x in STATIONS.values()):
             obs_ok = [(src, o) for src in s.obs if (o := latest_obs(src, s, now)) is not None]
             if not obs_ok:
                 lvl = None
@@ -1025,9 +1076,13 @@ def accuracy_card(title: str, color: str, metrik: Optional[AkurasiMetrik], pesan
 def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optional[str],
                           col_v: Optional[str], now: datetime) -> None:
     """Bagian bawah sidebar: verifikasi bulanan, ambang, aksi, unduhan, sumber."""
+    # Verifikasi SELALU di datum sensor (persen akurasi bergantung pada rata-rata, jadi tidak boleh digeser)
+    df_pred, col_t, col_v = load_prediction(stn, raw=True)
     with st.sidebar:
         # --- Verifikasi prediksi bulanan (rumus tidak berubah) ---
         html('<div class="rh">Verifikasi prediksi bulanan</div>')
+        if stn.shift:
+            html('<div class="note">Dihitung di datum sensor, tidak terpengaruh pilihan LAT.</div>')
         bulan_lalu = now.replace(day=1) - timedelta(days=1)
         years = list(range(2023, now.year + 2))
         idx = years.index(bulan_lalu.year) if bulan_lalu.year in years else 0
@@ -1044,7 +1099,7 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
             pred_h = prepare_hourly_data(df_pred.copy(), col_t, col_v, bulan, tahun)
             cards = ""
             for src in stn.obs:
-                obs_h = prepare_hourly_data(load_history(src, stn), "waktu", "nilai", bulan, tahun)
+                obs_h = prepare_hourly_data(load_history(src, stn, raw=True), "waktu", "nilai", bulan, tahun)
                 cards += accuracy_card(src.label, src.color, calc_monthly_metrics(pred_h, obs_h),
                                        f"Belum ada data observasi untuk {periode}.")
             html(cards)
@@ -1064,6 +1119,9 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
             if not stn.thr_resmi:
                 html('<div class="note"><b>Ambang belum resmi</b>, diturunkan dari data historis. '
                      'Sirine nonaktif sampai ambang resmi dipasang.</div>')
+            if stn.shift:
+                html(f'<div class="note">Ambang dikonversi ke datum LAT (sensor {stn.thr_waspada + stn.shift:.2f} m '
+                     f'dan {stn.thr_awas + stn.shift:.2f} m, dikurangi {stn.shift:.2f} m).</div>')
         else:
             html('<div class="rh">Ambang status rob</div>'
                  '<div class="note"><b>Belum ditetapkan.</b> Dashboard menampilkan observasi dan prediksi '
@@ -1113,7 +1171,7 @@ def render_header(stn: Station, sekarang: datetime) -> None:
         f"""
         <div class="mh">
           <div><div class="mt">Monitoring Tinggi Muka Air Real-Time</div>
-          <div class="ms">{stn.nama}, {stn.judul}</div></div>
+          <div class="ms">{stn.nama}, {stn.judul} &middot; Datum: {stn.datum}</div></div>
           <div class="mp"><span class="live"></span>Per {fmt_tgl(sekarang)}, {sekarang:%H:%M} WIB</div>
         </div>
         """
@@ -1142,7 +1200,7 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
             f'<div class="staff__thr" style="top:{z_w:.1f}%;color:{LEVELS["waspada"]["color"]}">Waspada</div>'
             f'<div class="staff__thr" style="top:{z_a:.1f}%;color:{LEVELS["awas"]["color"]}">Awas</div>'
         )
-    ticks, v = "", np.ceil(lo * 5) / 5
+    ticks, v = "", np.ceil(lo * 5) / 5 + 0.0   # +0.0 mencegah label "-0.0"
     while v <= hi + 1e-9:
         ticks += f'<div class="staff__tick" style="top:{top(v):.1f}%">{v:.1f}</div>'
         v += 0.2
@@ -1261,6 +1319,7 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
             tiles += tile("Maks observasi hari ini", f"background:{src0.color}",
                           f"{dobs.loc[j, 'nilai']:.2f}<small>m, {dobs.loc[j, 'waktu']:%H:%M}</small>")
 
+    unit = "m LAT" if stn.shift else "m"
     marks = [(o.value, src.color) for src in stn.obs if (o := obs[src.key]) is not None]
     html(
         f"""
@@ -1268,7 +1327,7 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
           {staff_html(stn, h_now, marks)}
           <div class="rd">
             <div class="rd__top">
-              <div><div class="rl">{label}</div><div class="big">{big}<small>m</small></div></div>
+              <div><div class="rl">{label}</div><div class="big">{big}<small>{unit}</small></div></div>
               {moon_widget_html(now)}
               {astro_panel_html(now)}
             </div>
@@ -1486,7 +1545,7 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
         showlegend=False,
         xaxis=dict(showgrid=True, gridcolor=grid, tickformat="%H:%M<br>%d %b", dtick=dtick,
                    range=[t_start, t_end], linecolor=COLORS["line"]),
-        yaxis=dict(title="TMA (m)", range=[y_lo, y_hi], tickformat=".1f", gridcolor=grid,
+        yaxis=dict(title="TMA (m, LAT)" if stn.shift else "TMA (m)", range=[y_lo, y_hi], tickformat=".1f", gridcolor=grid,
                    zeroline=False, linecolor=COLORS["line"]),
     )
     return fig

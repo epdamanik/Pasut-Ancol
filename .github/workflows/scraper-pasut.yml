@@ -1,4 +1,4 @@
-name: Auto Scraper TMA Priok & Cirebon
+name: Auto Scraper TMA Priok, Cirebon & Kep. Seribu
 
 on:
   workflow_dispatch:
@@ -33,8 +33,9 @@ jobs:
           pip install selenium webdriver-manager pandas pytz openpyxl requests
 
       # continue-on-error: true berguna agar jika server salah satu stasiun down/timeout,
-      # stasiun yang satu lagi tetap jalan dan datanya tetap tersimpan.
-      - name: Eksekusi Scraper Priok
+      # stasiun yang lain tetap jalan dan datanya tetap tersimpan.
+      # scraper_khusus.py menangani: AWS Priok, AWS Kep. Seribu, dan BPBD Pasar Ikan.
+      - name: Eksekusi Scraper Priok & Kep. Seribu
         continue-on-error: true
         run: python scraper_khusus.py
 
@@ -47,13 +48,19 @@ jobs:
           git config --global user.name "Bot-Stamar-Priok"
           git config --global user.email "bot@github.com"
 
-          # Stage file output dari kedua scraper
-          git add history_aws_priok.csv history_bpbd_pasarikan.csv
-          
-          # Stage file Cirebon jika filenya ada
-          if [ -f "data/cirebon/history_pushidrosal_cirebon.csv" ]; then
-            git add data/cirebon/history_pushidrosal_cirebon.csv
-          fi
+          # Stage semua file output (hanya yang ada)
+          for f in history_aws_priok.csv \
+                   history_bpbd_pasarikan.csv \
+                   data/cirebon/history_pushidrosal_cirebon.csv \
+                   data/seribu/history_aws_kepseribu.csv; do
+            if [ -f "$f" ]; then
+              git add "$f"
+            fi
+          done
+
+          # Diagnostik: tampilkan file yang masih berubah tapi tidak di-stage (seharusnya kosong)
+          echo "--- git status ---"
+          git status --short
 
           # Cek apakah ada perubahan yang siap di-commit
           if git diff --cached --quiet; then
@@ -61,8 +68,10 @@ jobs:
             exit 0
           fi
 
-          git commit -m "Auto-update data TMA Priok & Cirebon [skip ci]"
-          
-          # Tarik perubahan remote terlebih dahulu sebagai jaminan sebelum push
-          git pull --rebase origin main
-          git push origin main
+          git commit -m "Auto-update data TMA Priok, Cirebon & Kep. Seribu [skip ci]"
+
+          # --autostash: perubahan lain yang tersisa tidak lagi memblokir rebase
+          git pull --rebase --autostash origin main
+
+          # Satu kali ulang bila push ditolak karena remote berubah di antara pull dan push
+          git push origin main || (git pull --rebase --autostash origin main && git push origin main)

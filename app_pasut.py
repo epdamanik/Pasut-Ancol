@@ -128,6 +128,12 @@ class Station:
     datum: str = "Sensor (nol alat)"       # (internal) label datum yang sedang tampil
 
 
+# Offset LAT (m, dalam datum sensor). Ambang Cirebon dan Kep. Seribu ditetapkan di datum LAT, lalu dikonversi ke
+# datum sensor (ambang_sensor = ambang_LAT + offset). Jadi bila offset diganti (mis. LAT hasil harmonik),
+# ambang LAT-nya tetap sama dan ambang di datum sensor ikut menyesuaikan.
+LAT_CIREBON = 0.71    # SEMENTARA: minimum data historis
+LAT_SERIBU = 0.86     # SEMENTARA: minimum observasi Jan-Nov 2026
+
 STATIONS: dict[str, Station] = {
     "priok": Station(
         key="priok",
@@ -159,14 +165,15 @@ STATIONS: dict[str, Station] = {
             ObsSource("pushidrosal", "TMA Cirebon", "Pushidrosal",
                       "data/cirebon/history_pushidrosal_cirebon.csv", "#38BDF8", "Cirebon.csv"),
         ),
-        # SEMENTARA: dari persentil data historis 2023-2026 (P99.9 = 2.02 m, rekor 2.13 m).
-        # Ganti dengan ambang resmi BMKG Cirebon, lalu set thr_resmi=True dan audio=True.
-        thr_waspada=2.0, thr_awas=2.1, thr_resmi=False, audio=False,
+        # Ambang di datum LAT: Waspada 0.80 - 1.00 m, Awas di atas 1.00 m (dikonversi ke datum sensor).
+        # Bila sudah dipastikan resmi: set thr_resmi=True dan audio=True.
+        thr_waspada=round(0.80 + LAT_CIREBON, 3), thr_awas=round(1.00 + LAT_CIREBON, 3),
+        thr_resmi=False, audio=False,
         stale_min=150, gap_min=150, valid=(0.0, 3.5), gauge=(0.6, 2.4),
         web_url=None,
         sumber_prediksi="Analisis harmonik Psdsng durut Cirebon 2026 s.d. 2027.",
         sumber_obs=("Telemetri PUSHIDROSAL Stasiun Cirebon.",),
-        lat_offset=0.71,   # SEMENTARA: minimum data historis; ganti dengan LAT hasil harmonik bila ada
+        lat_offset=LAT_CIREBON,
     ),
     "seribu": Station(
         key="seribu",
@@ -180,18 +187,17 @@ STATIONS: dict[str, Station] = {
             ObsSource("aws", "AWS Kep. Seribu", "AWS",
                       "data/seribu/history_aws_kepseribu.csv", "#2DD4BF", "KepSeribu.csv"),
         ),
-        # Ambang BELUM ditetapkan: None = dashboard tampil mode observasi (tanpa status rob, tanpa sirine).
-        # Setelah ada nilainya: hapus baris "None", buka komentar baris di bawahnya, sesuaikan angkanya,
-        # lalu bila resmi set thr_resmi=True dan audio=True.
-        thr_waspada=None, thr_awas=None,
-        # thr_waspada=2.0, thr_awas=2.2,
+        # Ambang di datum LAT: Waspada 1.00 - 1.20 m, Awas di atas 1.20 m (dikonversi ke datum sensor).
+        # Bila sudah dipastikan resmi: set thr_resmi=True dan audio=True.
+        # (Mengosongkan ambang: isi thr_waspada=None, thr_awas=None, dashboard kembali ke mode observasi.)
+        thr_waspada=round(1.00 + LAT_SERIBU, 3), thr_awas=round(1.20 + LAT_SERIBU, 3),
         thr_resmi=False, audio=False,
         stale_min=90, gap_min=90, valid=(0.0, 3.5),
         gauge=(1.0, 2.8),   # sesuaikan dengan min/max prediksi Kep. Seribu
         web_url=None,
         sumber_prediksi="Analisis harmonik (UTide) data AWS Maritim Kep. Seribu tahun 2026.",
         sumber_obs=("AWS Maritim Kepulauan Seribu (BMKG)",),
-        lat_offset=0.86,   # SEMENTARA: minimum observasi Jan-Nov 2026; ganti dengan LAT hasil harmonik bila ada
+        lat_offset=LAT_SERIBU,
     ),
 }
 
@@ -1117,7 +1123,7 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
                 """
             )
             if not stn.thr_resmi:
-                html('<div class="note"><b>Ambang belum resmi</b>, diturunkan dari data historis. '
+                html('<div class="note"><b>Ambang belum ditetapkan resmi</b>. '
                      'Sirine nonaktif sampai ambang resmi dipasang.</div>')
             if stn.shift:
                 html(f'<div class="note">Ambang dikonversi ke datum LAT (sensor {stn.thr_waspada + stn.shift:.2f} m '

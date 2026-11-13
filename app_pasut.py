@@ -171,7 +171,7 @@ STATIONS: dict[str, Station] = {
         thr_resmi=False, audio=False,
         stale_min=150, gap_min=150, valid=(0.0, 3.5), gauge=(0.6, 2.4),
         web_url=None,
-        sumber_prediksi="Analisis harmonik Psdsng durut Cirebon 2026 s.d. 2027.",
+        sumber_prediksi="Analisis harmonik pasang surut dari data telemetri PUSHIDROSAL stasiun Cirebon 2026 s.d. 2027.",
         sumber_obs=("Telemetri PUSHIDROSAL Stasiun Cirebon.",),
         lat_offset=LAT_CIREBON,
     ),

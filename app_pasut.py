@@ -83,6 +83,12 @@ WATER_LAYERS = ()                   # kosong = tanpa kilau berlapis (mode sederh
 #     (0.24, 0.09, "20 60 10 44", 2.2, 1),
 # )
 
+# Efek air pada mistar pasut (hero): air setinggi pembacaan observasi utama, permukaannya bergelombang.
+# Warna dan kecepatan animasi mengikuti WATER_COLOR, WATER_DEEP_COLOR, WATER_ANIMATE, WATER_ANIM_SECONDS.
+STAFF_WATER = True                  # False = mistar tanpa efek air
+STAFF_WAVE_W = 13                   # px, lebar satu periode gelombang (kecilkan = lebih rapat)
+STAFF_WAVE_H = 6                    # px, tinggi gelombang (naikkan sedikit bila terlalu samar)
+
 # Kolom yang dikenali pada berkas prediksi (sama seperti versi sebelumnya)
 KOLOM_WAKTU_PREDIKSI = ["tanggal_prediksi", "Waktu_WIB", "Waktu"]
 KOLOM_NILAI_PREDIKSI = ["wl_prediksi", "Tinggi_Navigasi_m"]
@@ -457,9 +463,54 @@ def water_anim_css() -> str:
     )
 
 
+def staff_water_css() -> str:
+    """Efek air di mistar pasut (CSS murni, tanpa JS dan tanpa perhitungan tambahan):
+    badan air bergradasi + dua lapis gelombang sinus di permukaan yang bergeser berlawanan arah.
+    Gelombang = SVG mini (data URI) yang diulang horizontal; loop mulus karena animasi bergeser tepat satu periode."""
+    if not STAFF_WATER:
+        return ""
+    wr, wg, wb = WATER_COLOR
+    dr, dg, db = WATER_DEEP_COLOR
+    w, h = STAFF_WAVE_W, STAFF_WAVE_H
+    mid, c1 = h / 2, w / 4
+
+    def wave(rgb: tuple[int, int, int], alpha: float) -> str:
+        r, g, b = rgb
+        svg = (f"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'>"
+               f"<path d='M0 {mid:g} Q{c1:g} 0 {w / 2:g} {mid:g} T{w} {mid:g} V{h} H0 Z' "
+               f"fill='rgb({r},{g},{b})' fill-opacity='{alpha}'/></svg>")
+        return 'url("data:image/svg+xml,' + svg.replace("<", "%3C").replace(">", "%3E") + '")'
+
+    css = (
+        ".staff__water{position:absolute;left:0;right:0;bottom:0;"
+        f"background:linear-gradient(180deg,rgba({wr},{wg},{wb},.8),"
+        f"rgba({dr},{dg},{db},.55) 40%,rgba({dr},{dg},{db},.25))}}"
+        ".staff__water::before,.staff__water::after{content:'';position:absolute;left:0;right:0;"
+        f"height:{h}px;background-repeat:repeat-x;background-size:{w}px {h}px}}"
+        f".staff__water::before{{top:-{h - 2}px;background-image:{wave((210, 242, 255), 0.55)}}}"
+        f".staff__water::after{{top:-{h - 4}px;background-image:{wave((wr, wg, wb), 0.9)};"
+        f"background-position-x:{w // 2}px}}"
+    )
+    if WATER_ANIMATE:
+        t = WATER_ANIM_SECONDS
+        css += (
+            f".staff__water{{animation:swbreathe {t * 1.6:.1f}s ease-in-out infinite}}"
+            f".staff__water::before{{animation:swwavea {t * 2.4:.1f}s linear infinite}}"
+            f".staff__water::after{{animation:swwaveb {t * 3.2:.1f}s linear infinite}}"
+            "@keyframes swbreathe{0%,100%{opacity:.85}50%{opacity:1}}"
+            f"@keyframes swwavea{{from{{background-position-x:0}}to{{background-position-x:-{w}px}}}}"
+            f"@keyframes swwaveb{{from{{background-position-x:{w // 2}px}}"
+            f"to{{background-position-x:{w // 2 + w}px}}}}"
+            "@media (prefers-reduced-motion:reduce){"
+            ".staff__water,.staff__water::before,.staff__water::after{animation:none}}"
+        )
+    return css
+
+
 def inject_css() -> None:
     root = ":root{" + "".join(f"--{k}:{v};" for k, v in COLORS.items()) + "}"
-    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}</style>", unsafe_allow_html=True)
+    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}{staff_water_css()}</style>",
+                unsafe_allow_html=True)
 
 
 def html(block: str) -> None:
@@ -1206,6 +1257,14 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
             f'<div class="staff__thr" style="top:{z_w:.1f}%;color:{LEVELS["waspada"]["color"]}">Waspada</div>'
             f'<div class="staff__thr" style="top:{z_a:.1f}%;color:{LEVELS["awas"]["color"]}">Awas</div>'
         )
+
+    # Air setinggi pembacaan observasi utama (marks[0]); cadangan: prediksi bila observasi tidak tersedia
+    water = ""
+    if STAFF_WATER:
+        wv = marks[0][0] if marks else h_now
+        if wv is not None:
+            water = f'<div class="staff__water" style="top:{top(wv):.1f}%"></div>'
+
     ticks, v = "", np.ceil(lo * 5) / 5 + 0.0   # +0.0 mencegah label "-0.0"
     while v <= hi + 1e-9:
         ticks += f'<div class="staff__tick" style="top:{top(v):.1f}%">{v:.1f}</div>'
@@ -1224,7 +1283,7 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
         style = (f"background:{color}" if i == 0 else f"border:2.5px solid {color}")
         mk += f'<div class="staff__mk" style="left:71px;top:{top(val):.1f}%;width:{size}px;height:{size}px;{style}"></div>'
     return (f'<div class="staff" role="img" aria-label="Mistar pasut"><div class="staff__in">'
-            f'<div class="staff__bar">{zones}</div>{ticks}{labels}{pred}{mk}</div></div>')
+            f'<div class="staff__bar">{zones}{water}</div>{ticks}{labels}{pred}{mk}</div></div>')
 
 
 def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,

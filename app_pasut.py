@@ -310,7 +310,7 @@ CSS = """
   background:var(--panel);padding:0 3px;z-index:2}
 .staff__pred{position:absolute;left:54px;width:36px;border-top:2px dashed var(--text)}
 .staff__plab{position:absolute;left:94px;font-size:11px;font-weight:600;color:var(--text);transform:translateY(-50%)}
-.staff__mk{position:absolute;border-radius:50%;transform:translate(-50%,-50%);box-sizing:border-box}
+.staff__obs{position:absolute;left:55px;width:32px;height:3px;border-radius:2px;transform:translateY(-50%);z-index:1}
 .rd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0}
 .rl{font-size:13px;color:var(--muted)}
 .big{font:700 54px/1 'Barlow Semi Condensed',sans-serif;letter-spacing:-.01em;color:var(--text)}
@@ -1277,11 +1277,12 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
         line_w, lab_x = (96, 154) if collide else (36, 94)
         pred = (f'<div class="staff__pred" style="top:{tp:.1f}%;width:{line_w}px"></div>'
                 f'<div class="staff__plab" style="top:{tp:.1f}%;left:{lab_x}px">Prediksi</div>')
+    # Sumber observasi pertama = air (sama dengan yang dipakai grafik); sumber berikutnya (mis. Pasar Ikan)
+    # = garis solid berwarna sumbernya di atas air. Tanpa titik/lingkaran supaya efek air tetap terlihat.
     mk = ""
-    for i, (val, color) in enumerate(marks):
-        size = 14 if i == 0 else 20 + 6 * (i - 1)
-        style = (f"background:{color}" if i == 0 else f"border:2.5px solid {color}")
-        mk += f'<div class="staff__mk" style="left:71px;top:{top(val):.1f}%;width:{size}px;height:{size}px;{style}"></div>'
+    for val, color in marks[1:]:
+        mk += (f'<div class="staff__obs" style="top:{top(val):.1f}%;background:{color};'
+               f'box-shadow:0 0 6px {color}"></div>')
     return (f'<div class="staff" role="img" aria-label="Mistar pasut"><div class="staff__in">'
             f'<div class="staff__bar">{zones}{water}</div>{ticks}{labels}{pred}{mk}</div></div>')
 

@@ -43,7 +43,7 @@ AUTO_REFRESH_INTERVAL_MIN = 15
 
 FILE_LOGO = "logo-bmkg-transparan.png"
 FILE_AUDIO_AWAS = "AWAS ROB.mp3"
-FILE_AUDIO_ = " ROB.mp3"
+FILE_AUDIO_WASPADA = "waspada ROB.mp3"
 
 # False = expander "Unduh data" disembunyikan (mode stakeholder). True = tampil (mode internal/dapur).
 ENABLE_DOWNLOAD = False
@@ -112,7 +112,7 @@ class Station:
     judul: str
     prediksi_candidates: tuple[str, ...]   # berkas pertama yang ada dipakai
     obs: tuple[ObsSource, ...]
-    thr_: Optional[float]           # None = ambang belum ditetapkan (mode observasi saja)
+    thr_waspada: Optional[float]           # None = ambang belum ditetapkan (mode observasi saja)
     thr_awas: Optional[float]
     thr_resmi: bool                        # False = ambang sementara
     audio: bool                            # bunyikan sirine hanya jika ambang resmi

@@ -43,7 +43,7 @@ AUTO_REFRESH_INTERVAL_MIN = 15
 
 FILE_LOGO = "logo-bmkg-transparan.png"
 FILE_AUDIO_AWAS = "AWAS ROB.mp3"
-FILE_AUDIO_WASPADA = "waspada ROB.mp3"
+FILE_AUDIO_ = " ROB.mp3"
 
 # False = expander "Unduh data" disembunyikan (mode stakeholder). True = tampil (mode internal/dapur).
 ENABLE_DOWNLOAD = False
@@ -100,7 +100,7 @@ class ObsSource:
 
 # Pilihan datum tampilan: "Datum sensor" = nol alat (sesuai pembacaan); LAT = muka surutan (nol navigasi).
 # LAT = pembacaan sensor - lat_offset. Konversi HANYA di lapisan tampilan (observasi, prediksi, ambang, mistar
-# digeser sama besar), sehingga status AWAS/WASPADA dan sirine tidak berubah.
+# digeser sama besar), sehingga status AWAS/ dan sirine tidak berubah.
 DATUM_SENSOR = "Datum sensor"
 DATUM_LAT = "LAT (navigasi)"
 
@@ -112,7 +112,7 @@ class Station:
     judul: str
     prediksi_candidates: tuple[str, ...]   # berkas pertama yang ada dipakai
     obs: tuple[ObsSource, ...]
-    thr_waspada: Optional[float]           # None = ambang belum ditetapkan (mode observasi saja)
+    thr_: Optional[float]           # None = ambang belum ditetapkan (mode observasi saja)
     thr_awas: Optional[float]
     thr_resmi: bool                        # False = ambang sementara
     audio: bool                            # bunyikan sirine hanya jika ambang resmi
@@ -146,7 +146,7 @@ STATIONS: dict[str, Station] = {
             ObsSource("bpbd", "TMA Psr. Ikan", "Pasar Ikan", "history_bpbd_pasarikan.csv", "#FBBF24", "Pasarikan.csv"),
         ),
         thr_waspada=2.3, thr_awas=2.5, thr_resmi=True, audio=True,
-        stale_min=90, gap_min=90, valid=(0.0, 3.5), gauge=(1.0, 2.8),
+        stale_min=90, gap_min=90, valid=(0.0, 3.5), gauge=(1.0, 2.9),
         web_url="https://bmkgtanjungpriok.info/",
         sumber_prediksi="Analisis harmonik data TMA Pasar Ikan I (DSDA) tahun 2025 s.d. 2027.",
         sumber_obs=("AWS Maritim Tanjung Priok (BMKG)", "Pintu Air Pasar Ikan I (DSDA)"),
@@ -165,13 +165,13 @@ STATIONS: dict[str, Station] = {
             ObsSource("pushidrosal", "TMA Cirebon", "Pushidrosal",
                       "data/cirebon/history_pushidrosal_cirebon.csv", "#38BDF8", "Cirebon.csv"),
         ),
-        # Ambang di datum LAT: Waspada 0.80 - 1.00 m, Awas di atas 1.00 m (dikonversi ke datum sensor).
+        # Ambang di datum LAT: Waspada 0.90 - 1.10 m, Awas di atas 1.10 m (dikonversi ke datum sensor).
         # Bila sudah dipastikan resmi: set thr_resmi=True dan audio=True.
-        thr_waspada=round(0.80 + LAT_CIREBON, 3), thr_awas=round(1.00 + LAT_CIREBON, 3),
+        thr_waspada=round(0.90 + LAT_CIREBON, 3), thr_awas=round(1.10 + LAT_CIREBON, 3),
         thr_resmi=False, audio=False,
-        stale_min=150, gap_min=150, valid=(0.0, 3.5), gauge=(0.6, 2.4),
+        stale_min=150, gap_min=150, valid=(0.0, 3.0), gauge=(0.6, 2.4),
         web_url=None,
-        sumber_prediksi="Analisis harmonik pasang surut dari data telemetri PUSHIDROSAL stasiun Cirebon 2026 s.d. 2027.",
+        sumber_prediksi="Analisis harmonik pasang surut dari data telemetri PUSHIDROSAL stasiun Cirebon 2023 s.d. 2026.",
         sumber_obs=("Telemetri PUSHIDROSAL Stasiun Cirebon.",),
         lat_offset=LAT_CIREBON,
     ),
@@ -187,13 +187,13 @@ STATIONS: dict[str, Station] = {
             ObsSource("aws", "AWS Kep. Seribu", "AWS",
                       "data/seribu/history_aws_kepseribu.csv", "#2DD4BF", "KepSeribu.csv"),
         ),
-        # Ambang di datum LAT: Waspada 1.00 - 1.20 m, Awas di atas 1.20 m (dikonversi ke datum sensor).
+        # Ambang di datum LAT: Waspada 1.10 - 1.30 m, Awas di atas 1.30 m (dikonversi ke datum sensor).
         # Bila sudah dipastikan resmi: set thr_resmi=True dan audio=True.
         # (Mengosongkan ambang: isi thr_waspada=None, thr_awas=None, dashboard kembali ke mode observasi.)
-        thr_waspada=round(1.00 + LAT_SERIBU, 3), thr_awas=round(1.20 + LAT_SERIBU, 3),
+        thr_waspada=round(1.10 + LAT_SERIBU, 3), thr_awas=round(1.30 + LAT_SERIBU, 3),
         thr_resmi=False, audio=False,
-        stale_min=90, gap_min=90, valid=(0.0, 3.5),
-        gauge=(1.0, 2.8),   # sesuaikan dengan min/max prediksi Kep. Seribu
+        stale_min=90, gap_min=90, valid=(0.0, 2.5),
+        gauge=(0.8, 2.5),   # sesuaikan dengan min/max prediksi Kep. Seribu
         web_url=None,
         sumber_prediksi="Analisis harmonik (UTide) data AWS Maritim Kep. Seribu tahun 2026.",
         sumber_obs=("AWS Maritim Kepulauan Seribu (BMKG)",),

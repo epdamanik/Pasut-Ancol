@@ -308,9 +308,11 @@ CSS = """
 .staff__tick{position:absolute;left:0;width:50px;text-align:right;font-size:11px;color:var(--muted);transform:translateY(-50%)}
 .staff__thr{position:absolute;left:90px;font-size:11px;font-weight:600;white-space:nowrap;transform:translateY(-50%);
   background:var(--panel);padding:0 3px;z-index:2}
-.staff__pred{position:absolute;left:54px;width:36px;border-top:2px dashed var(--text)}
-.staff__plab{position:absolute;left:94px;font-size:11px;font-weight:600;color:var(--text);transform:translateY(-50%)}
-.staff__obs{position:absolute;left:55px;width:32px;height:3px;border-radius:2px;transform:translateY(-50%);z-index:1}
+.staff__pred{position:absolute;border-top:2px dashed var(--text)}
+.staff__ptr{position:absolute;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-right:7px solid var(--text);transform:translateY(-50%)}
+.staff__cap{position:absolute;left:0;right:0;top:0;height:3px;z-index:2}
+.staff__plab{position:absolute;font-size:11px;font-weight:600;color:var(--text);transform:translateY(-50%)}
+
 .rd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0}
 .rl{font-size:13px;color:var(--muted)}
 .big{font:700 54px/1 'Barlow Semi Condensed',sans-serif;letter-spacing:-.01em;color:var(--text)}
@@ -482,7 +484,7 @@ def staff_water_css() -> str:
         return 'url("data:image/svg+xml,' + svg.replace("<", "%3C").replace(">", "%3E") + '")'
 
     css = (
-        ".staff__water{position:absolute;left:0;right:0;bottom:0;"
+        ".staff__water{position:absolute;bottom:0;"
         f"background:linear-gradient(180deg,rgba({wr},{wg},{wb},.8),"
         f"rgba({dr},{dg},{db},.55) 40%,rgba({dr},{dg},{db},.25))}}"
         ".staff__water::before,.staff__water::after{content:'';position:absolute;left:0;right:0;"
@@ -1238,11 +1240,23 @@ def render_header(stn: Station, sekarang: datetime) -> None:
 # =========================================================================
 # 7. HERO: STATUS ROB + MISTAR PASUT + KPI
 # =========================================================================
-def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, str]]) -> str:
+def staff_html(stn: Station, h_now: Optional[float], cols: list[tuple[Optional[float], str]]) -> str:
+    """Mistar pasut. `cols` = satu kolom air per sumber observasi: (nilai atau None, warna sumber).
+    Satu sumber = satu kolom lebar; dua sumber = dua kolom berdampingan (tutup permukaan berwarna sumbernya).
+    Prediksi tidak memotong papan: segitiga di tepi kanan papan + garis putus ke label."""
     lo, hi = stn.gauge
 
     def top(v: float) -> float:
         return max(0.0, min(100.0, (1 - (v - lo) / (hi - lo)) * 100))
+
+    if all(v is None for v, _ in cols) and h_now is not None:
+        cols = [(h_now, COLORS["sea"])]          # tanpa observasi: air mengikuti prediksi
+    n = max(1, len(cols))
+    col_w, col_gap = (26, 0) if n == 1 else (22, 4)
+    bar_l = 58
+    bar_w = n * col_w + (n - 1) * col_gap
+    bar_r = bar_l + bar_w
+    lab_x = bar_r + 6                            # label Waspada/Awas
 
     # Zona dan label ambang hanya digambar bila ambang sudah ditetapkan
     z_w = z_a = None
@@ -1254,16 +1268,19 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
             f'<div class="staff__z" style="top:0;height:{z_a:.1f}%;background:#C2504F"></div>'
         )
         labels = (
-            f'<div class="staff__thr" style="top:{z_w:.1f}%;color:{LEVELS["waspada"]["color"]}">Waspada</div>'
-            f'<div class="staff__thr" style="top:{z_a:.1f}%;color:{LEVELS["awas"]["color"]}">Awas</div>'
+            f'<div class="staff__thr" style="left:{lab_x}px;top:{z_w:.1f}%;color:{LEVELS["waspada"]["color"]}">Waspada</div>'
+            f'<div class="staff__thr" style="left:{lab_x}px;top:{z_a:.1f}%;color:{LEVELS["awas"]["color"]}">Awas</div>'
         )
 
-    # Air setinggi pembacaan observasi utama (marks[0]); cadangan: prediksi bila observasi tidak tersedia
+    # Kolom air: tinggi = observasi, tutup permukaan = warna sumber (sama dengan grafik dan kartu)
     water = ""
     if STAFF_WATER:
-        wv = marks[0][0] if marks else h_now
-        if wv is not None:
-            water = f'<div class="staff__water" style="top:{top(wv):.1f}%"></div>'
+        for i, (val, color) in enumerate(cols):
+            if val is None:
+                continue
+            x = i * (col_w + col_gap)
+            water += (f'<div class="staff__water" style="left:{x}px;width:{col_w}px;top:{top(val):.1f}%">'
+                      f'<i class="staff__cap" style="background:{color}"></i></div>')
 
     ticks, v = "", np.ceil(lo * 5) / 5 + 0.0   # +0.0 mencegah label "-0.0"
     while v <= hi + 1e-9:
@@ -1272,19 +1289,20 @@ def staff_html(stn: Station, h_now: Optional[float], marks: list[tuple[float, st
     pred = ""
     if h_now is not None:
         tp = top(h_now)
-        # Bila dekat dengan label ambang, label "Prediksi" dipindah ke kolom kanan (garis diperpanjang)
-        collide = any(abs(tp - z) < 9 for z in (z_w, z_a) if z is not None)
-        line_w, lab_x = (96, 154) if collide else (36, 94)
-        pred = (f'<div class="staff__pred" style="top:{tp:.1f}%;width:{line_w}px"></div>'
-                f'<div class="staff__plab" style="top:{tp:.1f}%;left:{lab_x}px">Prediksi</div>')
-    # Sumber observasi pertama = air (sama dengan yang dipakai grafik); sumber berikutnya (mis. Pasar Ikan)
-    # = garis solid berwarna sumbernya di atas air. Tanpa titik/lingkaran supaya efek air tetap terlihat.
-    mk = ""
-    for val, color in marks[1:]:
-        mk += (f'<div class="staff__obs" style="top:{top(val):.1f}%;background:{color};'
-               f'box-shadow:0 0 6px {color}"></div>')
+        line_l = bar_r + 8
+        plab_x = line_l + 22
+        # Label "Prediksi" digeser sedikit menjauh bila bertabrakan dengan label ambang
+        shift = 0
+        for z in (z_w, z_a):
+            if z is not None and abs(tp - z) < 9:
+                shift = 9 if tp >= z else -9
+        pred = (f'<div class="staff__ptr" style="left:{bar_r + 1}px;top:{tp:.1f}%"></div>'
+                f'<div class="staff__pred" style="left:{line_l}px;width:18px;top:{tp:.1f}%"></div>'
+                f'<div class="staff__plab" style="left:{plab_x}px;top:{tp:.1f}%;'
+                f'transform:translateY(calc(-50% + {shift}px))">Prediksi</div>')
     return (f'<div class="staff" role="img" aria-label="Mistar pasut"><div class="staff__in">'
-            f'<div class="staff__bar">{zones}{water}</div>{ticks}{labels}{pred}{mk}</div></div>')
+            f'<div class="staff__bar" style="left:{bar_l}px;width:{bar_w}px">{zones}{water}</div>'
+            f'{ticks}{labels}{pred}</div></div>')
 
 
 def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
@@ -1386,11 +1404,11 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
                           f"{dobs.loc[j, 'nilai']:.2f}<small>m, {dobs.loc[j, 'waktu']:%H:%M}</small>")
 
     unit = "m LAT" if stn.shift else "m"
-    marks = [(o.value, src.color) for src in stn.obs if (o := obs[src.key]) is not None]
+    cols = [((o.value if (o := obs[src.key]) else None), src.color) for src in stn.obs]
     html(
         f"""
         <div class="hero" style="{lv_vars(chip_level)}">
-          {staff_html(stn, h_now, marks)}
+          {staff_html(stn, h_now, cols)}
           <div class="rd">
             <div class="rd__top">
               <div><div class="rl">{label}</div><div class="big">{big}<small>{unit}</small></div></div>

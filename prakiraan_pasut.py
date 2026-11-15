@@ -222,15 +222,18 @@ def _footer(fig: Figure, info: ProdukInfo, logos: dict, W: float, H: float,
     fig.text(xt / W, (y0 + 0.19) / H, "Stasiun Meteorologi Maritim Klas I Tanjung Priok Jakarta",
              fontsize=10.0, **sans)
 
+    # blok sumber data: header + baris sumber dipusatkan secara vertikal ke tengah logo / blok BMKG
     xr = W * 0.55
-    fig.text(xr / W, (y0 + 0.74) / H, "SUMBER DATA REALTIME", fontsize=9.6, **sans)
     x2 = xr
     if info.sumber_logo and put_logo(xr, logos.get("pushidrosal")):
         x2 = xr + lw + 0.12
     wrapped = textwrap.wrap(info.sumber, 50 if x2 > xr else 58)[:3]
-    for i, ln in enumerate(wrapped):
-        y = y0 + 0.31 + (len(wrapped) - 1) * 0.09 - i * 0.18
-        fig.text(x2 / W, y / H, ln, fontsize=9.6, **sans)
+    lines = ["SUMBER DATA REALTIME"] + wrapped
+    gap = 0.19                                   # jarak antar baris (inci)
+    yc = y0 + lh / 2                             # sejajar tengah logo & blok BMKG
+    for i, ln in enumerate(lines):
+        y = yc + (len(lines) - 1) * gap / 2 - i * gap
+        fig.text((xr if i == 0 else x2) / W, y / H, ln, fontsize=9.6, **sans)
 
 
 def _frame(fig: Figure) -> None:

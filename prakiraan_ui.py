@@ -30,7 +30,10 @@ def _produk(stn_key, d0, d1, layout, show_thr, datum_mode, mtime, issued_key):
         df, tc, vc, d0, d1, stn_key, layout, thr=thr,
         datum_note=None if stn.shift else "datum stasiun",           # None = label LAT bawaan
         logo_bmkg=A["FILE_LOGO"], logo_pushidrosal=FILE_LOGO_PUSHIDROSAL,
-        issued=sekarang.replace(tzinfo=None))
+        issued=sekarang.replace(tzinfo=None),
+        # Datum stasiun: sumbu harian dipotong di sekitar data terendah (= offset LAT di datum sensor).
+        # Diabaikan otomatis oleh prakiraan_pasut bila datum LAT (sumbu selalu dari 0).
+        y_floor=A["STATIONS"][stn_key].lat_offset)
 
 
 @st.dialog("Prakiraan pasut", width="large")

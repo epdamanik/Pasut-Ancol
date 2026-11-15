@@ -53,27 +53,31 @@ DISCLAIMER = ("Prakiraan dihitung dari konstanta harmonik (komponen astronomis).
 class ProdukInfo:
     judul: str
     koordinat: Optional[str]        # None = baris koordinat tidak ditampilkan
-    sumber: str                     # teks setelah "SUMBER :"
+    sumber: str                     # teks setelah "SUMBER DATA REALTIME"
     sumber_logo: bool               # True = tampilkan logo Pushidrosal di footer
     datum: str                      # singkat, mis. "LAT" / "LAT (sementara)"
+    metode: str = ""                # kalimat metode prakiraan (setelah "Prakiraan: ")
 
 
 PRODUK: dict[str, ProdukInfo] = {
     "priok": ProdukInfo(
         "PRAKIRAAN TINGGI PASANG SURUT TANJUNG PRIOK",
         '(Lintang 06° 05\' 45" S, Bujur 106° 53\' 10" T)',
-        "Analisis harmonik data observasi BMKG Stasiun Meteorologi Maritim Tanjung Priok",
-        False, "LAT"),
+        "AWS Maritim Tanjung Priok (BMKG) dan TMA Pintu Air Pasar Ikan I (DSDA)",
+        False, "LAT",
+        "analisis harmonik data TMA Pasar Ikan I (DSDA) tahun 2025 s.d. 2027."),
     "cirebon": ProdukInfo(
         "PRAKIRAAN TINGGI PASANG SURUT CIREBON",
         '(Lintang 06° 42\' 59" S, Bujur 108° 34\' 17" T)',   # -6.716258, 108.571275 (telemetri Pushidrosal)
         "Telemetri Pusat Hidrografi dan Oseanografi TNI Angkatan Laut (telemetri.pushidrosal.id)",
-        True, "LAT (sementara)"),
+        True, "LAT (sementara)",
+        "disusun BMKG melalui analisis harmonik data telemetri PUSHIDROSAL Stasiun Cirebon tahun 2023 s.d. 2026."),
     "seribu": ProdukInfo(
         "PRAKIRAAN TINGGI PASANG SURUT KEPULAUAN SERIBU",
         None,   # TODO isi koordinat AWS Kep. Seribu
-        "Analisis harmonik data AWS Maritim BMKG Kepulauan Seribu",
-        False, "LAT (sementara)"),
+        "AWS Maritim Kepulauan Seribu (BMKG)",
+        False, "LAT (sementara)",
+        "analisis harmonik (UTide) data AWS Maritim Kepulauan Seribu tahun 2026."),
 }
 
 
@@ -173,11 +177,35 @@ def _header(fig: Figure, info: ProdukInfo, periode: str, H: float) -> None:
         fig.text(0.515, 1 - y / H, txt, ha="center", va="center", fontsize=fs, fontweight="bold")
 
 
+def _notes(info: ProdukInfo, datum: str) -> list[str]:
+    """Baris catatan di paling bawah gambar (atas ke bawah)."""
+    out = [f"Prakiraan: {info.metode}"] if info.metode else []
+    out.append(DISCLAIMER)
+    if datum.upper().startswith("LAT"):
+        out.append(CATATAN_LAT)
+    return out
+
+
+def _reserve(n_notes: int) -> float:
+    """Tinggi (inci) area bawah: catatan rapat + footer logo/sumber."""
+    return (0.16 + max(0, n_notes - 1) * 0.17) + 0.22 + 0.85
+
+
 def _footer(fig: Figure, info: ProdukInfo, logos: dict, W: float, H: float,
-            issued: Optional[datetime]) -> None:
+            issued: Optional[datetime], notes: list[str]) -> None:
     lw = lh = 0.62
-    y0 = 0.22
+    nh = 0.16 + max(0, len(notes) - 1) * 0.17      # tinggi baris catatan teratas dari dasar
+    y0 = nh + 0.22                                 # dasar logo/footer
     sans = dict(family="sans-serif", fontweight="bold", color="black", ha="left", va="center")
+
+    for i, txt in enumerate(notes):                # catatan rapat, rata kiri, paling bawah
+        fig.text(0.7 / W, (nh - i * 0.17) / H, txt, ha="left", va="center", fontsize=8, style="italic",
+                 color="#404040", family="sans-serif")
+    if issued:
+        fig.text((W - 0.45) / W, 0.16 / H,
+                 f"Diterbitkan: {issued.day} {BULAN3[issued.month - 1]} {issued.year} "
+                 f"{issued:%H.%M} WIB", ha="right", va="center", fontsize=7.5, color="#666666",
+                 family="sans-serif")
 
     def put_logo(x: float, path: Optional[str]) -> bool:
         if path and os.path.exists(path):
@@ -194,21 +222,15 @@ def _footer(fig: Figure, info: ProdukInfo, logos: dict, W: float, H: float,
     fig.text(xt / W, (y0 + 0.19) / H, "Stasiun Meteorologi Maritim Klas I Tanjung Priok Jakarta",
              fontsize=10.0, **sans)
 
-    xr = W * 0.57
-    fig.text(xr / W, (y0 + 0.31) / H, "SUMBER :", fontsize=10.2, **sans)
-    x2 = xr + 0.95
-    if info.sumber_logo and put_logo(x2, logos.get("pushidrosal")):
-        x2 += lw + 0.12
-    wrapped = textwrap.wrap(info.sumber, 46)[:3]
+    xr = W * 0.55
+    fig.text(xr / W, (y0 + 0.74) / H, "SUMBER DATA REALTIME", fontsize=9.6, **sans)
+    x2 = xr
+    if info.sumber_logo and put_logo(xr, logos.get("pushidrosal")):
+        x2 = xr + lw + 0.12
+    wrapped = textwrap.wrap(info.sumber, 50 if x2 > xr else 58)[:3]
     for i, ln in enumerate(wrapped):
         y = y0 + 0.31 + (len(wrapped) - 1) * 0.09 - i * 0.18
         fig.text(x2 / W, y / H, ln, fontsize=9.6, **sans)
-
-    if issued:
-        fig.text((W - 0.45) / W, 0.10 / H,
-                 f"Diterbitkan: {issued.day} {BULAN3[issued.month - 1]} {issued.year} "
-                 f"{issued:%H.%M} WIB", ha="right", va="center", fontsize=7.5, color="#666666",
-                 family="sans-serif")
 
 
 def _frame(fig: Figure) -> None:
@@ -225,7 +247,8 @@ def _note(fig: Figure, txt: str, y_in: float, H: float, size: float = 8, style: 
 # ------------------------------------------------------------------ tata letak HARIAN
 def _fig_harian(values: np.ndarray, d: date, info: ProdukInfo, logos: dict, issued, datum: str,
                 thr) -> Figure:
-    W, H = 14.0, 9.3
+    notes = _notes(info, datum)
+    W, H = 14.0, 7.95 + _reserve(len(notes))
     fig = Figure(figsize=(W, H), dpi=100, facecolor="white")
     _frame(fig)
     _header(fig, info, f"TANGGAL {d.day} {BULAN[d.month - 1]} {d.year}", H)
@@ -292,10 +315,7 @@ def _fig_harian(values: np.ndarray, d: date, info: ProdukInfo, logos: dict, issu
     ax.text(12.5, -2 * rh - 0.045, "WAKTU (WIB)", transform=tr, ha="center", va="center", fontsize=10.5,
             fontweight="bold", clip_on=False)
 
-    _note(fig, DISCLAIMER, 7.98, H)
-    if datum.upper().startswith("LAT"):
-        _note(fig, CATATAN_LAT, 8.22, H)
-    _footer(fig, info, logos, W, H, issued)
+    _footer(fig, info, logos, W, H, issued, notes)
     return fig
 
 
@@ -305,7 +325,8 @@ def _fig_kontinu(s: pd.Series, d0: date, d1: date, info: ProdukInfo, logos: dict
     n = (d1 - d0).days + 1
     W = 14.0
     mat_top, rh, hh = 6.20, 0.30, 0.34
-    H = mat_top + hh + rh * n + 1.80
+    notes = _notes(info, datum)
+    H = mat_top + hh + rh * n + 0.45 + _reserve(len(notes))
     fig = Figure(figsize=(W, H), dpi=100, facecolor="white")
     _frame(fig)
     _header(fig, info, _periode_str(d0, d1), H)
@@ -377,8 +398,7 @@ def _fig_kontinu(s: pd.Series, d0: date, d1: date, info: ProdukInfo, logos: dict
     for sp in ax.spines.values():
         sp.set_edgecolor(BORDER)
         sp.set_linewidth(0.85)
-    ax.legend(loc="lower right", fontsize=8.5, frameon=True, framealpha=0.9, edgecolor="#BBBBBB",
-              ncol=3, borderpad=0.4)
+    ax.legend(loc="upper right", bbox_to_anchor=(1.0, -0.085), fontsize=8.5, frameon=False, ncol=3)
     fig.text(0.30 / W, 1 - (c_top + c_h / 2) / H, f"TINGGI (m)\nterhadap {datum}", ha="center", va="center",
              rotation=90, fontsize=11.5, fontweight="bold", linespacing=1.3)
 
@@ -426,10 +446,7 @@ def _fig_kontinu(s: pd.Series, d0: date, d1: date, info: ProdukInfo, logos: dict
     y_note = mat_top + Ht + 0.17
     _note(fig, "Jam ke-1 = pukul 00.00 WIB, jam ke-24 = pukul 23.00 WIB. Sel merah = tertinggi harian, "
                "sel biru = terendah harian (per jam).", y_note, H, 8, "normal", x=ml / W, ha="left")
-    _note(fig, DISCLAIMER, y_note + 0.22, H)
-    if datum.upper().startswith("LAT"):
-        _note(fig, CATATAN_LAT, y_note + 0.44, H)
-    _footer(fig, info, logos, W, H, issued)
+    _footer(fig, info, logos, W, H, issued, notes)
     return fig
 
 

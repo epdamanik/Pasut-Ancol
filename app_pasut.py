@@ -1239,7 +1239,7 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
         html(
             """
             <div class="side-foot">
-            Diperbarui otomatis tiap 15 menit.<br>
+            Diperbarui otomatis tiap 30 menit.<br>
             © 2026 Stasiun Meteorologi Maritim Tanjung Priok<br>
             Dikembangkan oleh E.P. Damanik
             </div>

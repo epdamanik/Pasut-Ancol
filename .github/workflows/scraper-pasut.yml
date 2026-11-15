@@ -43,6 +43,8 @@ jobs:
         continue-on-error: true
         run: python scraper_cirebon.py
 
+      # Patimban TIDAK di sini lagi: punya workflow sendiri (scraper-patimban.yml), dipicu GAS tiap 30 menit.
+
       - name: Commit dan Push Hasil ke Repo
         run: |
           git config --global user.name "Bot-Stamar-Priok"
@@ -73,5 +75,13 @@ jobs:
           # --autostash: perubahan lain yang tersisa tidak lagi memblokir rebase
           git pull --rebase --autostash origin main
 
-          # Satu kali ulang bila push ditolak karena remote berubah di antara pull dan push
-          git push origin main || (git pull --rebase --autostash origin main && git push origin main)
+          # Ulangi bila push ditolak karena remote berubah (mis. workflow Patimban push bersamaan)
+          for i in 1 2 3; do
+            if git push origin main; then
+              exit 0
+            fi
+            echo "Push ditolak (percobaan $i), pull ulang..."
+            sleep $((RANDOM % 8 + 3))
+            git pull --rebase --autostash origin main
+          done
+          exit 1

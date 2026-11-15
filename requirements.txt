@@ -7,3 +7,5 @@ selenium
 webdriver-manager
 streamlit-autorefresh
 requests
+matplotlib
+scipy

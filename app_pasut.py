@@ -206,6 +206,28 @@ STATIONS: dict[str, Station] = {
         sumber_obs=("AWS Maritim Kepulauan Seribu (BMKG)",),
         lat_offset=LAT_SERIBU,
     ),
+    "patimban": Station(
+        key="patimban",
+        nama="Patimban",
+        judul="Water Level Monitoring",
+        prediksi_candidates=(
+            "data/patimban/prediksi_pasut_patimban_2026.xlsx",
+            "prediksi_pasut_patimban_2026.xlsx",
+        ),
+        obs=(
+            ObsSource("aws", "AWS Patimban", "AWS",
+                      "data/patimban/history_aws_patimban.csv", "#F472B6", "Patimban.csv"),
+        ),
+        # Ambang belum ditetapkan: dashboard memakai mode observasi saja.
+        thr_waspada=None, thr_awas=None,
+        thr_resmi=False, audio=False,
+        stale_min=90, gap_min=90, valid=(-0.5, 2.5),   # samakan dengan VMIN/VMAX di scraper_patimban.py
+        gauge=(-0.2, 2.2),   # SEMENTARA: sesuaikan dengan min/max prediksi Patimban
+        web_url=None,
+        sumber_prediksi="Analisis harmonik (UTide) data AWS Maritim Patimban.",
+        sumber_obs=("AWS Maritim Patimban (BMKG)",),
+        lat_offset=None,     # isi bila offset LAT sudah ada; None = opsi LAT nonaktif
+    ),
 }
 
 COLORS = {

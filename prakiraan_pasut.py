@@ -177,12 +177,15 @@ def _header(fig: Figure, info: ProdukInfo, periode: str, H: float) -> None:
         fig.text(0.515, 1 - y / H, txt, ha="center", va="center", fontsize=fs, fontweight="bold")
 
 
-def _notes(info: ProdukInfo, datum: str) -> list[str]:
+def _notes(info: ProdukInfo, datum: str, axis_start: Optional[float] = None) -> list[str]:
     """Baris catatan di paling bawah gambar (atas ke bawah)."""
     out = [f"Prakiraan: {info.metode}"] if info.metode else []
     out.append(DISCLAIMER)
     if datum.upper().startswith("LAT"):
         out.append(CATATAN_LAT)
+    if axis_start is not None:
+        out.append(f"Sumbu tinggi dimulai dari {axis_start:.1f} m (bukan 0); perhatikan skala "
+                   f"saat membandingkan tinggi antarjam.")
     return out
 
 
@@ -249,8 +252,16 @@ def _note(fig: Figure, txt: str, y_in: float, H: float, size: float = 8, style: 
 
 # ------------------------------------------------------------------ tata letak HARIAN
 def _fig_harian(values: np.ndarray, d: date, info: ProdukInfo, logos: dict, issued, datum: str,
-                thr) -> Figure:
-    notes = _notes(info, datum)
+                thr, y_floor: Optional[float] = None) -> Figure:
+    vals = np.round(values, DESIMAL)
+    vmin = np.nanmin(vals) if not np.all(np.isnan(vals)) else 0.0
+    # LAT: sumbu selalu dari 0. Datum stasiun: sumbu dipotong di sekitar data terendah (y_floor).
+    cut = y_floor is not None and not datum.upper().startswith("LAT")
+    if cut:
+        y_min = float(np.floor(min(y_floor, vmin) / 0.2) * 0.2)     # mis. 1.1 -> 1.0
+    else:
+        y_min = 0.0 if vmin >= 0 else np.floor(vmin / 0.2) * 0.2
+    notes = _notes(info, datum, y_min if cut else None)
     W, H = 14.0, 7.95 + _reserve(len(notes))
     fig = Figure(figsize=(W, H), dpi=100, facecolor="white")
     _frame(fig)
@@ -259,14 +270,11 @@ def _fig_harian(values: np.ndarray, d: date, info: ProdukInfo, logos: dict, issu
     top_in, plot_h = 1.30, 5.5
     ax = fig.add_axes([0.135, 1 - (top_in + plot_h) / H, 0.835, plot_h / H])
     hours = np.arange(1, 25)
-    vals = np.round(values, DESIMAL)
 
     vmax = np.nanmax(vals) if not np.all(np.isnan(vals)) else 1.0
-    vmin = np.nanmin(vals) if not np.all(np.isnan(vals)) else 0.0
     items = _thr_items(thr, vmax)
     top_need = max([vmax + 0.06] + [t[0] + 0.1 for t in items])
-    y_max = max(0.4, np.ceil(top_need / 0.2) * 0.2)
-    y_min = 0.0 if vmin >= 0 else np.floor(vmin / 0.2) * 0.2
+    y_max = max(y_min + 0.4, np.ceil(top_need / 0.2) * 0.2)
     ticks = np.round(np.arange(y_min, y_max + 0.001, 0.2), 1)
     ax.set_xlim(0.5, 24.5)
     ax.set_ylim(y_min, y_max)
@@ -474,10 +482,12 @@ def build_prakiraan(df: pd.DataFrame, col_t: str, col_v: str, d0: date, d1: date
                     layout: str = "kontinu", *, thr: Optional[tuple] = None,
                     datum_note: Optional[str] = None, logo_bmkg: Optional[str] = None,
                     logo_pushidrosal: Optional[str] = None, issued: Optional[datetime] = None,
-                    dpi: int = 250) -> dict:
+                    dpi: int = 250, y_floor: Optional[float] = None) -> dict:
     """
     df: prediksi (kolom waktu `col_t`, nilai `col_v`) SUDAH dalam datum produk (mis. LAT).
     thr: (waspada, awas, resmi) dalam datum yang sama, atau None (tanpa garis ambang).
+    y_floor: hanya untuk datum non-LAT (mis. datum stasiun), layout harian: nilai terendah observasi;
+             dasar sumbu dibulatkan turun ke kelipatan 0.2. Diabaikan untuk LAT (selalu dari 0).
     Mengembalikan {"files": [(nama, bytes, mime)], "previews": [(caption, png_bytes)], "warnings": [str]}.
     """
     n = (d1 - d0).days + 1
@@ -514,7 +524,7 @@ def build_prakiraan(df: pd.DataFrame, col_t: str, col_v: str, d0: date, d1: date
                     continue
                 if np.isnan(vals).any():
                     warnings.append(f"{dd:%d/%m/%Y}: {int(np.isnan(vals).sum())} jam kosong.")
-                fig = _fig_harian(vals, dd, info, logos, issued, datum, thr)
+                fig = _fig_harian(vals, dd, info, logos, issued, datum, thr, y_floor)
                 figs.append(fig)
                 png = _png(fig, dpi)
                 pngs.append((f"Prakiraan_Pasut_{stn_key}_{dd:%Y%m%d}.png", png))

@@ -6,7 +6,7 @@ Dijalankan oleh GitHub Actions (scraper-patimban.yml, dipicu GAS tiap 30 menit).
 Keluaran:
   1) data/patimban/history_aws_patimban.csv
        Untuk dashboard. Kolom: waktu (WIB, "YYYY-MM-DD HH:MM"), nilai (m, datum sensor).
-       Resolusi 10 menit, hanya KEEP_DAYS_DASHBOARD hari terakhir supaya dashboard tetap ringan.
+       Resolusi 10 menit, hanya KEEP_DAYS_DASHBOARD hari terakhir supaya repo dan dashboard tetap ringan.
   2) data/patimban/arsip/patimban_obs_YYYY-MM.csv
        Arsip jangka panjang untuk melatih UTide. Kolom: station_id, time (UTC), waterlevel.
        TIDAK dipangkas.
@@ -22,6 +22,7 @@ Environment variable (GitHub Secrets): MMS_USER, MMS_PASS, MMS_STATION_ID
 
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -41,8 +42,10 @@ VMIN, VMAX = -0.5, 2.5          # rentang nilai sah (m); HARUS sama dengan Stati
 BACKFILL_DAYS = 45              # run pertama (CSV belum ada): tarik sekian hari ke belakang
                                 # (untuk latih UTide, naikkan dulu ke mis. 365 sebelum run pertama, lalu kembalikan)
 LOOKBACK_HOURS = 3              # tiap run ambil ulang sekian jam terakhir (data telat / revisi)
-KEEP_DAYS_DASHBOARD = 90        # CSV dashboard hanya menyimpan sekian hari terakhir
+KEEP_DAYS_DASHBOARD = 31        # CSV dashboard hanya menyimpan sekian hari terakhir (None = tidak dipangkas)
 PAGE = 5000
+MAX_DETIK = 150                 # batas total waktu tarik data; lewat ini dihentikan dengan pesan jelas
+T_START = time.time()
 WIB = timedelta(hours=7)
 
 ROOT = Path(__file__).resolve().parent
@@ -64,11 +67,14 @@ class MMSClient:
             "elastic-api-version": "1",
             "Content-Type": "application/json",
         })
+        print("   login MMS...", flush=True)
+        t0 = time.time()
         r = s.post(f"{BASE}/internal/security/login", json={
             "providerType": "basic", "providerName": "basic",
             "currentURL": f"{BASE}/login?next=%2Fseecharts%2Fapp%2Fdashboards",
             "params": {"username": self.user, "password": self.password},
-        }, timeout=30)
+        }, timeout=(10, 30))
+        print(f"   login selesai: HTTP {r.status_code} ({time.time() - t0:.1f} dtk)", flush=True)
         if r.status_code != 200:
             raise RuntimeError(f"Login MMS gagal: HTTP {r.status_code}")
         self.s = s
@@ -77,8 +83,10 @@ class MMSClient:
         for attempt in (1, 2):
             if self.s is None:
                 self.login()
+            t0 = time.time()
             r = self.s.post(f"{BASE}/internal/search/es",
-                            json={"params": {"index": INDEX, "body": body}}, timeout=60)
+                            json={"params": {"index": INDEX, "body": body}}, timeout=(10, 45))
+            print(f"   search: HTTP {r.status_code} ({time.time() - t0:.1f} dtk)", flush=True)
             j = None
             if r.status_code == 200:
                 try:
@@ -113,6 +121,9 @@ def fetch_since(client: MMSClient, since: datetime) -> pd.DataFrame:
         }
         hits = client.search(body)["hits"]["hits"]
         rows += [h["_source"] for h in hits]
+        print(f"   halaman: {len(hits)} baris (total {len(rows)})", flush=True)
+        if time.time() - T_START > MAX_DETIK:
+            raise RuntimeError(f"Melebihi batas waktu {MAX_DETIK} detik, dihentikan.")
         if len(hits) < PAGE:
             break
         nxt = hits[-1]["_source"][TIME_FIELD]
@@ -149,7 +160,9 @@ def read_dash() -> pd.DataFrame:
 def update_dashboard(new: pd.DataFrame) -> None:
     add = pd.DataFrame({"waktu": new["time_utc"] + WIB, "nilai": new["nilai"]})
     d = pd.concat([read_dash(), add]).drop_duplicates("waktu", keep="last").sort_values("waktu")
-    d = d[d["waktu"] >= d["waktu"].max() - timedelta(days=KEEP_DAYS_DASHBOARD)].copy()
+    if KEEP_DAYS_DASHBOARD:
+        d = d[d["waktu"] >= d["waktu"].max() - timedelta(days=KEEP_DAYS_DASHBOARD)]
+    d = d.copy()
     d["waktu"] = d["waktu"].dt.strftime("%Y-%m-%d %H:%M")
     atomic_write(FILE_DASH, d)
 
@@ -172,6 +185,7 @@ def main() -> int:
         print("MMS_USER, MMS_PASS, dan MMS_STATION_ID harus diisi (GitHub Secrets).")
         return 1
 
+    print("Mulai scraper Patimban...", flush=True)
     now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
     d_lama = read_dash()
     if d_lama.empty:

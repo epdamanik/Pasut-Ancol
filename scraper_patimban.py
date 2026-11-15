@@ -6,7 +6,7 @@ Dijalankan oleh GitHub Actions (scraper-patimban.yml, dipicu GAS tiap 30 menit).
 Keluaran:
   1) data/patimban/history_aws_patimban.csv
        Untuk dashboard. Kolom: waktu (WIB, "YYYY-MM-DD HH:MM"), nilai (m, datum sensor).
-       Resolusi 10 menit, hanya KEEP_DAYS_DASHBOARD hari terakhir supaya repo dan dashboard tetap ringan.
+       Resolusi 10 menit (data lama bisa per jam). Tidak dipangkas bila KEEP_DAYS_DASHBOARD = None.
   2) data/patimban/arsip/patimban_obs_YYYY-MM.csv
        Arsip jangka panjang untuk melatih UTide. Kolom: station_id, time (UTC), waterlevel.
        TIDAK dipangkas.
@@ -42,7 +42,7 @@ VMIN, VMAX = -0.5, 2.5          # rentang nilai sah (m); HARUS sama dengan Stati
 BACKFILL_DAYS = 45              # run pertama (CSV belum ada): tarik sekian hari ke belakang
                                 # (untuk latih UTide, naikkan dulu ke mis. 365 sebelum run pertama, lalu kembalikan)
 LOOKBACK_HOURS = 3              # tiap run ambil ulang sekian jam terakhir (data telat / revisi)
-KEEP_DAYS_DASHBOARD = 31        # CSV dashboard hanya menyimpan sekian hari terakhir (None = tidak dipangkas)
+KEEP_DAYS_DASHBOARD = None      # None = CSV dashboard tidak dipangkas (riwayat utuh); isi angka untuk membatasi
 PAGE = 5000
 MAX_DETIK = 150                 # batas total waktu tarik data; lewat ini dihentikan dengan pesan jelas
 T_START = time.time()

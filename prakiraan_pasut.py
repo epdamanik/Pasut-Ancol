@@ -66,7 +66,7 @@ PRODUK: dict[str, ProdukInfo] = {
         False, "LAT"),
     "cirebon": ProdukInfo(
         "PRAKIRAAN TINGGI PASANG SURUT CIREBON",
-        None,   # TODO isi koordinat stasiun, mis. '(Lintang .. S, Bujur .. T)'
+        '(Lintang 06° 42\' 59" S, Bujur 108° 34\' 17" T)',   # -6.716258, 108.571275 (telemetri Pushidrosal)
         "Telemetri Pusat Hidrografi dan Oseanografi TNI Angkatan Laut (telemetri.pushidrosal.id)",
         True, "LAT (sementara)"),
     "seribu": ProdukInfo(

@@ -1,0 +1,67 @@
+name: Auto Scraper TMA Patimban
+
+# Dipicu dari GAS (pancingPatimban) tiap 30 menit.
+# Ringan: hanya requests + pandas, tanpa browser (~30-40 detik per run).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Jangan jalan dobel bila GAS menembak 2x
+concurrency:
+  group: scraper-patimban
+  cancel-in-progress: false
+
+jobs:
+  scrape-and-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: pip install requests pandas
+
+      # Kredensial di GitHub Secrets: MMS_USER, MMS_PASS, MMS_STATION_ID
+      - name: Eksekusi Scraper Patimban
+        env:
+          MMS_USER: ${{ secrets.MMS_USER }}
+          MMS_PASS: ${{ secrets.MMS_PASS }}
+          MMS_STATION_ID: ${{ secrets.MMS_STATION_ID }}
+        run: python scraper_patimban.py
+
+      - name: Commit dan Push Hasil ke Repo
+        run: |
+          git config --global user.name "Bot-Stamar-Priok"
+          git config --global user.email "bot@github.com"
+
+          # CSV dashboard + arsip bulanan (data latih UTide)
+          git add data/patimban
+
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan data baru. Skip commit."
+            exit 0
+          fi
+
+          git commit -m "Auto-update data TMA Patimban [skip ci]"
+
+          # Workflow utama bisa push di waktu yang sama -> ulangi sampai 3x
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin main && git push origin main; then
+              exit 0
+            fi
+            echo "Push gagal (percobaan $i), coba lagi..."
+            sleep $((RANDOM % 8 + 3))
+          done
+          exit 1

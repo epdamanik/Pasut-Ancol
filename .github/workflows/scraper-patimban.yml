@@ -39,7 +39,8 @@ jobs:
           MMS_USER: ${{ secrets.MMS_USER }}
           MMS_PASS: ${{ secrets.MMS_PASS }}
           MMS_STATION_ID: ${{ secrets.MMS_STATION_ID }}
-        run: python scraper_patimban.py
+          PYTHONUNBUFFERED: "1"
+        run: python -u scraper_patimban.py
 
       - name: Commit dan Push Hasil ke Repo
         run: |

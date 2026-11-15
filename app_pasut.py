@@ -32,6 +32,7 @@ import plotly.graph_objects as go
 import pytz
 import streamlit as st
 from streamlit_autorefresh import st_autorefresh
+import prakiraan_ui as pk_ui
 
 # =========================================================================
 # 1. KONFIGURASI GLOBAL
@@ -1206,6 +1207,8 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
                     else:
                         st.button(label, disabled=True, use_container_width=True, key=f"na_{stn.key}_{src.key}")
 
+        pk_ui.render_launcher(stn, now, globals())  
+             
         with st.expander("Sumber data"):
             obs_list = "".join(f"{x}<br>" for x in stn.sumber_obs)
             html(f'<div class="note"><b>Prediksi</b><br>{stn.sumber_prediksi}<br><br>'

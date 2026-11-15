@@ -78,6 +78,12 @@ PRODUK: dict[str, ProdukInfo] = {
         "AWS Maritim Kepulauan Seribu (BMKG)",
         False, "LAT (sementara)",
         "analisis harmonik (UTide) data AWS Maritim Kepulauan Seribu tahun 2026."),
+    "patimban": ProdukInfo(
+        "PRAKIRAAN TINGGI PASANG SURUT PATIMBAN",
+        None,   # TODO isi koordinat AWS Patimban
+        "AWS Maritim Patimban (BMKG)",
+        False, "Datum stasiun",
+        "analisis harmonik (UTide) data AWS Maritim Patimban."),
 }
 
 

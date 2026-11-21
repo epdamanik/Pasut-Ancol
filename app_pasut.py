@@ -390,7 +390,7 @@ CSS = """
 .acm__bar div{height:100%;border-radius:2px}
 .acm--empty{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 
-/* Fase bulan (di samping angka TMA) — permukaan regolith alami & cahaya terarah mengikuti bukaan bulan */
+/* Fase bulan (di samping angka TMA) — inline SVG regolith alami & cahaya terarah mengikuti bukaan bulan */
 .rd__top{display:flex;justify-content:flex-start;align-items:center;gap:44px;flex-wrap:wrap}
 .mw{display:flex;gap:18px;align-items:center}
 .mw__t{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -401,28 +401,7 @@ CSS = """
 .mw__nx b{color:var(--text);font-weight:600}
 .moon-wrap{position:relative;width:104px;height:104px;flex:none}
 .moon-wrap--lit{animation:breathe 7s ease-in-out infinite}
-.moon__glow{position:absolute;left:-44px;top:-44px;width:192px;height:192px;pointer-events:none;z-index:1}
-.moon{position:relative;z-index:2;width:104px;height:104px;border-radius:50%;background:#091526;overflow:hidden;
-  box-shadow:inset 0 0 5px rgba(3,9,18,.85)}
-/* Tekstur sisi gelap super samar (earthshine) agar piringan menyatu alami dengan panel saat fase sabit/baru */
-.moon__earth-tex{position:absolute;inset:-8%;border-radius:50%;pointer-events:none;
-  background-size:100% 100%;background-repeat:no-repeat;opacity:.08;filter:grayscale(1) contrast(1.1)}
-.moon__earth{position:absolute;inset:0;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle at 50% 50%,rgba(62,96,140,.13) 0%,rgba(36,62,98,.06) 68%,rgba(8,18,34,.22) 100%)}
-/* Lapisan permukaan terang: dipotong tepat mengikuti terminator fase bulan sehingga sisi gelap tetap padam */
-.moon__lit-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none;
-  -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
-.moon__base{position:absolute;inset:0;border-radius:50%;
-  background:radial-gradient(circle at 46% 44%,#EFE8D8 0%,#E3D9C4 56%,#CFC3AC 88%,#B7AA93 100%)}
-.moon__tex,.moon__craters{position:absolute;inset:-8%;border-radius:50%;pointer-events:none;
-  background-size:100% 100%;background-repeat:no-repeat}
-.moon__tex{mix-blend-mode:multiply;opacity:.92}
-.moon__craters{mix-blend-mode:screen;opacity:.88}
-/* Cahaya matahari matte & limb darkening selaras dengan arah sisi terang */
-.moon__shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:soft-light;
-  background:radial-gradient(circle 72px at 82% 50%,rgba(255,251,240,.46) 0%,rgba(255,248,232,.18) 54%,rgba(24,30,42,.18) 100%)}
-.moon__limb{position:absolute;inset:0;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle at 66% 50%,rgba(10,16,26,0) 52%,rgba(10,16,26,.22) 78%,rgba(6,11,20,.54) 100%)}
+.moon__svg{position:absolute;left:-44px;top:-44px;width:192px;height:192px;display:block;pointer-events:none}
 @keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.06)}}
 @media (prefers-reduced-motion:reduce){.moon-wrap--lit{animation:none}}
 
@@ -531,110 +510,9 @@ def staff_water_css() -> str:
     return css
 
 
-def moon_tex_css() -> str:
-    """Peta permukaan bulan selenografis organik (SVG data URI, orientasi dasar Utara di atas):
-    memakai fractal noise & displacement map agar batas dataran basal maria (Imbrium, Procellarum,
-    Serenitatis, Tranquillitatis, Crisium, Foecunditatis, Nubium, Humorum) terlihat natural
-    bertekstur geologis, dilengkapi dataran tinggi berkawah dan pancaran sinar Tycho & Copernicus."""
-    def uri(svg: str) -> str:
-        s = re.sub(r"\s+", " ", svg.strip())
-        s = s.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
-        return f'url("data:image/svg+xml,{s}")'
-
-    maria_svg = """
-    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>
-      <defs>
-        <filter id='nat-mare' x='-15%' y='-15%' width='130%' height='130%'>
-          <feTurbulence type='fractalNoise' baseFrequency='0.055' numOctaves='4' seed='17' result='n1'/>
-          <feDisplacementMap in='SourceGraphic' in2='n1' scale='11' xChannelSelector='R' yChannelSelector='G' result='w1'/>
-          <feGaussianBlur in='w1' stdDeviation='1.4' result='b1'/>
-          <feTurbulence type='fractalNoise' baseFrequency='0.14' numOctaves='3' seed='41' result='n2'/>
-          <feComposite in='b1' in2='n2' operator='arithmetic' k1='0.35' k2='0.82' k3='0.06' k4='0'/>
-        </filter>
-        <filter id='micro-grain' x='0%' y='0%' width='100%' height='100%'>
-          <feTurbulence type='turbulence' baseFrequency='0.24' numOctaves='3' seed='9'/>
-          <feColorMatrix type='matrix' values='0 0 0 0 0.42  0 0 0 0 0.39  0 0 0 0 0.35  0 0 0 0.14 0'/>
-        </filter>
-      </defs>
-      <rect width='200' height='200' filter='url(#micro-grain)'/>
-      <g filter='url(#nat-mare)' fill='#7D7366'>
-        <!-- Mare Frigoris & dataran utara -->
-        <path d='M52 34 Q88 24 128 36 Q116 44 90 42 Q66 43 52 34 Z' fill-opacity='.34'/>
-        <!-- Mare Imbrium & Sinus Iridum -->
-        <ellipse cx='74' cy='66' rx='28' ry='25' fill-opacity='.44'/>
-        <circle cx='53' cy='51' r='8.5' fill-opacity='.36'/>
-        <!-- Oceanus Procellarum (pesisir barat tidak beraturan) -->
-        <path d='M44 58 C24 72 22 104 37 128 C47 142 62 135 59 116 C55 101 51 85 57 70 Z' fill-opacity='.40'/>
-        <ellipse cx='48' cy='96' rx='16' ry='22' fill-opacity='.32'/>
-        <!-- Mare Serenitatis -->
-        <ellipse cx='111' cy='67' rx='18' ry='17' fill-opacity='.42'/>
-        <!-- Mare Vaporum & Sinus Medii -->
-        <ellipse cx='94' cy='87' rx='12' ry='9' fill-opacity='.36'/>
-        <!-- Mare Tranquillitatis -->
-        <ellipse cx='126' cy='89' rx='21' ry='18' fill-opacity='.45'/>
-        <!-- Mare Crisium -->
-        <ellipse cx='162' cy='72' rx='8.5' ry='11.5' transform='rotate(-12 162 72)' fill-opacity='.48'/>
-        <!-- Mare Foecunditatis & Mare Nectaris -->
-        <ellipse cx='148' cy='111' rx='10.5' ry='21' transform='rotate(-20 148 111)' fill-opacity='.42'/>
-        <ellipse cx='128' cy='121' rx='9' ry='15' transform='rotate(-16 128 121)' fill-opacity='.38'/>
-        <!-- Mare Nubium & Mare Cognitum -->
-        <ellipse cx='78' cy='128' rx='20' ry='14' fill-opacity='.35'/>
-        <!-- Mare Humorum -->
-        <ellipse cx='52' cy='131' rx='10' ry='9.5' fill-opacity='.38'/>
-        <!-- Grimaldi (tepi barat) -->
-        <ellipse cx='22' cy='104' rx='3.2' ry='7.5' fill-opacity='.44'/>
-      </g>
-    </svg>
-    """
-    craters_svg = """
-    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>
-      <defs>
-        <radialGradient id='ray-bright'>
-          <stop offset='0%' stop-color='#FFFDF8' stop-opacity='.48'/>
-          <stop offset='40%' stop-color='#FFFDF6' stop-opacity='.16'/>
-          <stop offset='100%' stop-color='#FFFDF6' stop-opacity='0'/>
-        </radialGradient>
-        <radialGradient id='highland-glow'>
-          <stop offset='0%' stop-color='#FFFDF9' stop-opacity='.22'/>
-          <stop offset='100%' stop-color='#FFFDF9' stop-opacity='0'/>
-        </radialGradient>
-      </defs>
-      <!-- Dataran tinggi selatan yang lebih terang -->
-      <ellipse cx='102' cy='162' rx='70' ry='34' fill='url(#highland-glow)'/>
-      <!-- Kawah Tycho & sistem pancaran sinar -->
-      <circle cx='86' cy='160' r='8.5' fill='url(#ray-bright)'/>
-      <circle cx='86' cy='160' r='2.3' fill='#FFFDF8' fill-opacity='.45'/>
-      <g stroke='#FFFDF8' stroke-opacity='.17' stroke-width='.9' stroke-linecap='round'>
-        <line x1='86' y1='160' x2='46' y2='122'/>
-        <line x1='86' y1='160' x2='72' y2='106'/>
-        <line x1='86' y1='160' x2='112' y2='96'/>
-        <line x1='86' y1='160' x2='138' y2='128'/>
-        <line x1='86' y1='160' x2='62' y2='176'/>
-      </g>
-      <!-- Kawah Copernicus, Kepler, Aristarchus, Proclus -->
-      <circle cx='70' cy='92' r='8' fill='url(#ray-bright)'/>
-      <circle cx='70' cy='92' r='2' fill='#FFFDF8' fill-opacity='.38'/>
-      <circle cx='48' cy='86' r='5.5' fill='url(#ray-bright)'/>
-      <circle cx='42' cy='66' r='5' fill='url(#ray-bright)'/>
-      <circle cx='149' cy='77' r='4.2' fill='url(#ray-bright)'/>
-      <!-- Tekstur kawah-kawah kecil di dataran tinggi -->
-      <g fill='none' stroke='#FFFDF8' stroke-opacity='.15' stroke-width='.7'>
-        <circle cx='106' cy='144' r='4.5'/><circle cx='120' cy='154' r='5.2'/>
-        <circle cx='66' cy='146' r='4.8'/><circle cx='96' cy='122' r='3.5'/>
-        <circle cx='116' cy='46' r='3.8'/><circle cx='90' cy='48' r='3.2'/>
-        <circle cx='134' cy='140' r='4.0'/><circle cx='78' cy='172' r='3.6'/>
-      </g>
-    </svg>
-    """
-    t_uri = uri(maria_svg)
-    c_uri = uri(craters_svg)
-    return (f".moon__tex,.moon__earth-tex{{background-image:{t_uri}}}"
-            f".moon__craters{{background-image:{c_uri}}}")
-
-
 def inject_css() -> None:
     root = ":root{" + "".join(f"--{k}:{v};" for k, v in COLORS.items()) + "}"
-    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}{staff_water_css()}{moon_tex_css()}</style>",
+    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}{staff_water_css()}</style>",
                 unsafe_allow_html=True)
 
 
@@ -815,7 +693,7 @@ def moon_events(start_wib: datetime, end_wib: datetime) -> list[tuple[datetime, 
 
 def _moon_topocentric_state(utc: datetime, lat_deg: float, lon_deg: float) -> dict:
     """Hitung posisi astronomis toposentris bulan secara presisi (Meeus bab 14, 25, 40, 47, 48, 53):
-    elongasi, iluminasi, sudut rotasi permukaan &terminator, ketinggian, azimut, dan librasi."""
+    elongasi, iluminasi, sudut rotasi permukaan & terminator, ketinggian, azimut, dan librasi."""
     ra_geo, dec_geo, lon_ecl, lat_ecl, dist_km, T, eps = _moon_equatorial_full(utc)
     _, _, _, M, _, F, _ = _moon_args(utc)
     r = math.radians
@@ -890,7 +768,6 @@ def _moon_topocentric_state(utc: datetime, lat_deg: float, lon_deg: float) -> di
         math.sin(phi) * math.sin(dec) + math.cos(phi) * math.cos(dec) * math.cos(ha)))))
     alt = alt_true
     if alt_true > -1.0:
-        # Koreksi refraksi atmosfer Saemundsson (Meeus bab 16, dalam derajat)
         ref = 1.02 / math.tan(r(alt_true + 10.3 / (alt_true + 5.11))) / 60.0
         alt = alt_true + max(0.0, ref)
     az = (math.degrees(math.atan2(math.sin(ha), math.cos(ha) * math.sin(phi) - math.tan(dec) * math.cos(phi))) + 180.0) % 360
@@ -901,8 +778,8 @@ def _moon_topocentric_state(utc: datetime, lat_deg: float, lon_deg: float) -> di
         "elong": elong, "illum": illum, "waxing": waxing,
         "rot_tex": rot_tex, "rot_lit": rot_lit,
         "alt": alt, "az": az,
-        "lib_x": max(-4.0, min(4.0, -lib_l * 0.42)),
-        "lib_y": max(-4.0, min(4.0, lib_b * 0.42)),
+        "lib_x": max(-3.8, min(3.8, -lib_l * 0.42)),
+        "lib_y": max(-3.8, min(3.8, lib_b * 0.42)),
     }
 
 
@@ -920,12 +797,11 @@ def moon_info(now_wib: datetime, stn: Optional[Station] = None) -> dict:
     next_full = min(e[0] for e in ev if e[1] == "full" and e[0] > utc)
 
     sektor = int(((elong + 22.5) % 360) // 45)                      # 0..7 -> NAMA_FASE_ID
-    # "Bulan Baru"/"Purnama" hanya dalam +-0.75 hari dari peristiwanya, selain itu sabit/cembung
     jarak_sy = min(abs((utc - e[0]).total_seconds()) for e in ev) / 86400
     if sektor in (0, 4) and jarak_sy > 0.75:
         sektor = {0: (1 if elong < 180 else 7), 4: (3 if elong < 180 else 5)}[sektor]
-    d = min(elong % 180, 180 - elong % 180)                          # jarak sudut ke baru/purnama
-    q = abs((elong % 180) - 90)                                      # jarak sudut ke kuartal
+    d = min(elong % 180, 180 - elong % 180)
+    q = abs((elong % 180) - 90)
     if d <= 24:
         tide, tide_key = "Pasang purnama (spring)", "spring"
     elif q <= 24:
@@ -956,6 +832,10 @@ def _lit_phase_path(f: float, r: float = 52.0) -> str:
 
 
 def moon_disc_html(info: dict) -> str:
+    """Render piringan bulan sebagai inline SVG murni:
+    - Permukaan regolith & maria alami berlapis (bukan siluet kelinci) yang diputar sesuai langit stasiun.
+    - Terminator memotong permukaan terang tepat sesuai fraksi iluminasi.
+    - Pendar cahaya (glow) hanya keluar dari bagian bukaan bulan yang bersinar; saat tertutup = 0 cahaya."""
     f = max(0.0, min(1.0, float(info["illum"])))
     rot_lit = info["rot_lit"]
     rot_tex = info["rot_tex"]
@@ -963,45 +843,67 @@ def moon_disc_html(info: dict) -> str:
     lib_y = info.get("lib_y", 0.0)
     lit_path = _lit_phase_path(f, 52.0)
 
-    # Efek cahaya hanya muncul pada bukaan bulan yang bersinar; saat tertutup (f <= 1.5%), nol cahaya keluar
+    # Cahaya hanya keluar dari bagian bulan yang bersinar; saat tertutup (f <= 1.5%), nol cahaya
     if f <= 0.015 or not lit_path:
         glow_op = 0.0
-        glow_svg = ""
+        glow_layer = ""
     else:
-        glow_op = min(0.92, ((f - 0.015) / 0.985) ** 0.85 * 0.88)
-        glow_svg = (
-            f'<svg class="moon__glow" viewBox="-44 -44 192 192" aria-hidden="true">'
-            f'<defs><filter id="bmkgMoonGlow" x="-60%" y="-60%" width="220%" height="220%">'
-            f'<feGaussianBlur in="SourceGraphic" stdDeviation="5.5" result="b1"/>'
-            f'<feGaussianBlur in="SourceGraphic" stdDeviation="13" result="b2"/>'
-            f'<feGaussianBlur in="SourceGraphic" stdDeviation="23" result="b3"/>'
-            f'<feMerge><feMergeNode in="b3"/><feMergeNode in="b2"/><feMergeNode in="b1"/></feMerge>'
-            f'</filter></defs>'
+        glow_op = min(0.90, ((f - 0.015) / 0.985) ** 0.85 * 0.85)
+        glow_layer = (
             f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op:.3f}">'
-            f'<path d="{lit_path}" fill="#F6EEDB"/></g></svg>'
+            f'<path d="{lit_path}" fill="#F6EEDB"/></g>'
         )
 
-    # Mask SVG untuk membatasi permukaan bulan yang terang hanya pada bagian yang tersinari matahari
+    # Lapisan tekstur permukaan bulan alami (dataran basal maria berlapis lembut + kawah terang)
+    tex_layers = (
+        '<g fill="#7A7062" filter="url(#bmkgMareBlur)">'
+        '<path d="M 24 14 Q 48 8 72 15 Q 64 21 48 20 Q 33 21 24 14 Z" opacity="0.34"/>'
+        '<path d="M 22 25 C 34 19 52 22 56 35 C 58 47 45 54 31 50 C 20 46 16 33 22 25 Z" opacity="0.44"/>'
+        '<circle cx="24" cy="24" r="5.5" opacity="0.36"/>'
+        '<path d="M 19 30 C 8 40 7 62 17 76 C 24 85 33 79 31 67 C 28 57 25 47 28 37 Z" opacity="0.40"/>'
+        '<ellipse cx="22" cy="54" rx="10" ry="15" opacity="0.30"/>'
+        '<path d="M 48 26 C 58 22 69 28 69 38 C 69 47 58 51 49 46 C 43 42 42 30 48 26 Z" opacity="0.42"/>'
+        '<ellipse cx="47" cy="48" rx="8" ry="6" opacity="0.34"/>'
+        '<path d="M 55 41 C 67 37 80 43 80 54 C 80 63 67 66 57 60 C 51 56 50 45 55 41 Z" opacity="0.45"/>'
+        '<ellipse cx="86" cy="38" rx="5.2" ry="7.2" transform="rotate(-12 86 38)" opacity="0.48"/>'
+        '<ellipse cx="78" cy="61" rx="6.2" ry="13.5" transform="rotate(-21 78 61)" opacity="0.40"/>'
+        '<ellipse cx="66" cy="67" rx="5.5" ry="9.5" transform="rotate(-16 66 67)" opacity="0.36"/>'
+        '<ellipse cx="38" cy="72" rx="12" ry="8.5" opacity="0.34"/>'
+        '<ellipse cx="23" cy="74" rx="6.5" ry="6.0" opacity="0.36"/>'
+        '<ellipse cx="8" cy="56" rx="2.0" ry="4.8" opacity="0.42"/>'
+        '</g>'
+        '<g fill="#5F564A" filter="url(#bmkgMareFine)" opacity="0.32">'
+        '<circle cx="38" cy="36" r="9"/><circle cx="62" cy="51" r="8"/>'
+        '<circle cx="57" cy="36" r="7"/><circle cx="19" cy="55" r="7"/>'
+        '<circle cx="40" cy="72" r="6"/><circle cx="86" cy="38" r="3.5"/>'
+        '</g>'
+        '<g>'
+        '<ellipse cx="52" cy="88" rx="38" ry="18" fill="url(#bmkgHighland)"/>'
+        '<circle cx="44" cy="86" r="5.5" fill="url(#bmkgRayGlow)"/>'
+        '<circle cx="44" cy="86" r="1.4" fill="#FFFDF8" opacity="0.50"/>'
+        '<g stroke="#FFFDF8" stroke-opacity="0.16" stroke-width="0.6" stroke-linecap="round">'
+        '<line x1="44" y1="86" x2="22" y2="65"/><line x1="44" y1="86" x2="36" y2="56"/>'
+        '<line x1="44" y1="86" x2="58" y2="50"/><line x1="44" y1="86" x2="72" y2="68"/>'
+        '</g>'
+        '<circle cx="35" cy="49" r="5.0" fill="url(#bmkgRayGlow)"/>'
+        '<circle cx="23" cy="46" r="3.4" fill="url(#bmkgRayGlow)"/>'
+        '<circle cx="20" cy="35" r="3.0" fill="url(#bmkgRayGlow)"/>'
+        '<circle cx="79" cy="41" r="2.6" fill="url(#bmkgRayGlow)"/>'
+        '</g>'
+    )
+
     if lit_path:
-        mask_svg = (
-            f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 104'>"
-            f"<defs><filter id='t' x='-15%' y='-15%' width='130%' height='130%'>"
-            f"<feGaussianBlur stdDeviation='1.35'/></filter></defs>"
-            f"<g transform='rotate({rot_lit:.1f} 52 52)' filter='url(#t)'>"
-            f"<path d='{lit_path}' fill='#fff'/></g></svg>"
-        )
-        mask_uri = 'url("data:image/svg+xml,' + mask_svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E") + '")'
-        lit_html = (
-            f'<div class="moon__lit-wrap" style="-webkit-mask-image:{mask_uri};mask-image:{mask_uri}">'
-            f'<div class="moon__base"></div>'
-            f'<div class="moon__tex" style="transform:translate({lib_x:.1f}px,{lib_y:.1f}px) rotate({rot_tex:.1f}deg)"></div>'
-            f'<div class="moon__craters" style="transform:translate({lib_x:.1f}px,{lib_y:.1f}px) rotate({rot_tex:.1f}deg)"></div>'
-            f'<div class="moon__shine" style="transform:rotate({rot_lit:.1f}deg)"></div>'
-            f'<div class="moon__limb" style="transform:rotate({rot_lit:.1f}deg)"></div>'
-            f'</div>'
+        lit_layer = (
+            f'<g mask="url(#bmkgMoonPhaseMask)">'
+            f'<circle cx="52" cy="52" r="52" fill="url(#bmkgRegolith)"/>'
+            f'<g transform="translate({lib_x:.1f} {lib_y:.1f}) rotate({rot_tex:.1f} 52 52)">{tex_layers}</g>'
+            f'<g transform="rotate({rot_lit:.1f} 52 52)">'
+            f'<circle cx="52" cy="52" r="52" fill="url(#bmkgSunShade)"/>'
+            f'<circle cx="52" cy="52" r="52" fill="url(#bmkgLimb)"/>'
+            f'</g></g>'
         )
     else:
-        lit_html = ""
+        lit_layer = ""
 
     lokasi = info.get("lokasi", "Jakarta")
     arah = info.get("arah", "")
@@ -1009,15 +911,70 @@ def moon_disc_html(info: dict) -> str:
                   if info["alt"] >= 0 else f"{abs(info['alt']):.0f}° ({arah}) di bawah horizon {lokasi}")
     label = f"{info['nama']}, iluminasi {f * 100:.0f}%, {ket_langit}"
     wrap_cls = "moon-wrap moon-wrap--lit" if glow_op > 0 else "moon-wrap"
-    return (
-        f'<div class="{wrap_cls}" role="img" aria-label="{label}" title="{label}">'
-        f'{glow_svg}'
-        f'<div class="moon">'
-        f'<div class="moon__earth-tex" style="transform:translate({lib_x:.1f}px,{lib_y:.1f}px) rotate({rot_tex:.1f}deg)"></div>'
-        f'<div class="moon__earth"></div>'
-        f'{lit_html}'
-        f'</div></div>'
+
+    svg = (
+        f'<svg class="moon__svg" viewBox="-44 -44 192 192" aria-hidden="true">'
+        f'<defs>'
+        f'<clipPath id="bmkgMoonDisc"><circle cx="52" cy="52" r="52"/></clipPath>'
+        f'<filter id="bmkgMoonGlow" x="-60%" y="-60%" width="220%" height="220%">'
+        f'<feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b1"/>'
+        f'<feGaussianBlur in="SourceGraphic" stdDeviation="12" result="b2"/>'
+        f'<feGaussianBlur in="SourceGraphic" stdDeviation="21" result="b3"/>'
+        f'<feMerge><feMergeNode in="b3"/><feMergeNode in="b2"/><feMergeNode in="b1"/></feMerge>'
+        f'</filter>'
+        f'<filter id="bmkgTermBlur" x="-15%" y="-15%" width="130%" height="130%">'
+        f'<feGaussianBlur stdDeviation="1.35"/>'
+        f'</filter>'
+        f'<filter id="bmkgMareBlur" x="-15%" y="-15%" width="130%" height="130%">'
+        f'<feGaussianBlur stdDeviation="2.1"/>'
+        f'</filter>'
+        f'<filter id="bmkgMareFine" x="-15%" y="-15%" width="130%" height="130%">'
+        f'<feGaussianBlur stdDeviation="1.1"/>'
+        f'</filter>'
+        f'<mask id="bmkgMoonPhaseMask" maskUnits="userSpaceOnUse" x="0" y="0" width="104" height="104">'
+        f'<rect x="0" y="0" width="104" height="104" fill="#000"/>'
+        f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgTermBlur)">'
+        f'<path d="{lit_path}" fill="#fff"/>'
+        f'</g></mask>'
+        f'<radialGradient id="bmkgEarthshine" cx="50%" cy="50%" r="50%">'
+        f'<stop offset="0%" stop-color="#1A3254"/>'
+        f'<stop offset="72%" stop-color="#0D1E36"/>'
+        f'<stop offset="100%" stop-color="#081324"/>'
+        f'</radialGradient>'
+        f'<radialGradient id="bmkgRegolith" cx="46%" cy="44%" r="56%">'
+        f'<stop offset="0%" stop-color="#F2ECE0"/>'
+        f'<stop offset="55%" stop-color="#E4DAC5"/>'
+        f'<stop offset="86%" stop-color="#CFC3AC"/>'
+        f'<stop offset="100%" stop-color="#B5A790"/>'
+        f'</radialGradient>'
+        f'<radialGradient id="bmkgSunShade" cx="80%" cy="50%" r="68%">'
+        f'<stop offset="0%" stop-color="#FFFDF7" stop-opacity="0.24"/>'
+        f'<stop offset="55%" stop-color="#FFFDF7" stop-opacity="0.06"/>'
+        f'<stop offset="100%" stop-color="#2A241E" stop-opacity="0.16"/>'
+        f'</radialGradient>'
+        f'<radialGradient id="bmkgLimb" cx="62%" cy="50%" r="54%">'
+        f'<stop offset="68%" stop-color="#0A1220" stop-opacity="0"/>'
+        f'<stop offset="90%" stop-color="#0A1220" stop-opacity="0.22"/>'
+        f'<stop offset="100%" stop-color="#070E1A" stop-opacity="0.48"/>'
+        f'</radialGradient>'
+        f'<radialGradient id="bmkgRayGlow">'
+        f'<stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.45"/>'
+        f'<stop offset="45%" stop-color="#FFFDF8" stop-opacity="0.15"/>'
+        f'<stop offset="100%" stop-color="#FFFDF8" stop-opacity="0"/>'
+        f'</radialGradient>'
+        f'<radialGradient id="bmkgHighland">'
+        f'<stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.20"/>'
+        f'<stop offset="100%" stop-color="#FFFDF8" stop-opacity="0"/>'
+        f'</radialGradient>'
+        f'</defs>'
+        f'{glow_layer}'
+        f'<g clip-path="url(#bmkgMoonDisc)">'
+        f'<circle cx="52" cy="52" r="52" fill="url(#bmkgEarthshine)"/>'
+        f'<g transform="translate({lib_x:.1f} {lib_y:.1f}) rotate({rot_tex:.1f} 52 52)" opacity="0.14">{tex_layers}</g>'
+        f'{lit_layer}'
+        f'</g></svg>'
     )
+    return f'<div class="{wrap_cls}" role="img" aria-label="{label}" title="{label}">{svg}</div>'
 
 
 def moon_widget_html(now: datetime, stn: Optional[Station] = None) -> str:
@@ -1185,7 +1142,6 @@ def moon_astro(now_wib: datetime) -> dict:
     g_next, g_prev = gap_syzygy(peri_n), gap_syzygy(peri_p)
     flag_next = g_next is not None and abs(g_next[0]) <= SPRING_PERIGEE_TOL_HARI
     flag_prev = g_prev is not None and abs(g_prev[0]) <= SPRING_PERIGEE_TOL_HARI
-    # Aktif: perigee yang dekat syzygy akan terjadi dalam 7 hari, atau baru lewat dalam 3 hari
     aktif = (flag_next and (peri_n[0] - utc) <= timedelta(days=7)) or \
             (flag_prev and (utc - peri_p[0]) <= timedelta(days=3))
 

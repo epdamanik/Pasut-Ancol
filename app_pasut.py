@@ -1025,7 +1025,7 @@ def moon_disc_html(info: dict) -> str:
         glow_layer = ""
     else:
         glow_op = min(0.95, ((f - 0.015) / 0.985) ** 0.85 * 0.95)
-        halo_op = glow_op * 0.085 * f             # halo BULAT tipis (naikkan 0.20 -> 0.30 bila kurang terasa)
+        halo_op = glow_op * 0.05 * f             # halo BULAT tipis (naikkan 0.20 -> 0.30 bila kurang terasa)
         glow_layer = (
             f'<g filter="url(#bmkgMoonGlow)">'
             f'<circle cx="52" cy="52" r="50" fill="#FFE8D2" opacity="{halo_op:.3f}"/></g>'

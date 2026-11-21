@@ -133,6 +133,8 @@ class Station:
     lat_offset: Optional[float] = None     # muka surutan perkiraan (m, di datum sensor); None = opsi LAT tidak tersedia
     shift: float = 0.0                     # (internal) offset yang sedang diterapkan pada tampilan
     datum: str = "Sensor (nol alat)"       # (internal) label datum yang sedang tampil
+    lat: float = -6.110                    # lintang geografis stasiun (derajat, +U / -S)
+    lon: float = 106.880                   # bujur geografis stasiun (derajat, +T / -B)
 
 
 # Offset LAT (m, dalam datum sensor). Ambang Cirebon dan Kep. Seribu ditetapkan di datum LAT, lalu dikonversi ke
@@ -158,6 +160,7 @@ STATIONS: dict[str, Station] = {
         sumber_prediksi="Analisis harmonik data TMA Pasar Ikan I (DSDA) tahun 2025 s.d. 2027.",
         sumber_obs=("AWS Maritim Tanjung Priok (BMKG)", "Pintu Air Pasar Ikan I (DSDA)"),
         lat_offset=1.1,    # sama untuk AWS dan Pasar Ikan
+        lat=-6.110, lon=106.880,
     ),
     "cirebon": Station(
         key="cirebon",
@@ -181,6 +184,7 @@ STATIONS: dict[str, Station] = {
         sumber_prediksi="Analisis harmonik pasang surut dari data telemetri PUSHIDROSAL stasiun Cirebon 2023 s.d. 2026.",
         sumber_obs=("Telemetri PUSHIDROSAL Stasiun Cirebon.",),
         lat_offset=LAT_CIREBON,
+        lat=-6.717, lon=108.573,
     ),
     "seribu": Station(
         key="seribu",
@@ -205,6 +209,7 @@ STATIONS: dict[str, Station] = {
         sumber_prediksi="Analisis harmonik (UTide) data AWS Maritim Kep. Seribu tahun 2026.",
         sumber_obs=("AWS Maritim Kepulauan Seribu (BMKG)",),
         lat_offset=LAT_SERIBU,
+        lat=-5.745, lon=106.614,
     ),
     "patimban": Station(
         key="patimban",
@@ -227,6 +232,7 @@ STATIONS: dict[str, Station] = {
         sumber_prediksi="Analisis harmonik (UTide) data AWS Maritim Patimban.",
         sumber_obs=("AWS Maritim Patimban (BMKG)",),
         lat_offset=None,     # isi bila offset LAT sudah ada; None = opsi LAT nonaktif
+        lat=-6.240, lon=107.908,
     ),
 }
 
@@ -384,46 +390,41 @@ CSS = """
 .acm__bar div{height:100%;border-radius:2px}
 .acm--empty{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 
-/* Fase bulan (di samping angka TMA) — warna permukaan regolith & orientasi asli langit Jakarta */
+/* Fase bulan (di samping angka TMA) — permukaan regolith alami & cahaya terarah mengikuti bukaan bulan */
 .rd__top{display:flex;justify-content:flex-start;align-items:center;gap:44px;flex-wrap:wrap}
-.mw{display:flex;gap:16px;align-items:center}
+.mw{display:flex;gap:18px;align-items:center}
 .mw__t{display:flex;flex-direction:column;gap:4px;min-width:0}
 .mw__n{font:600 20px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
 .mw__s{font-size:12px;color:var(--muted)}
 .mw__tide{align-self:flex-start;font-size:12px;font-weight:600;padding:2px 9px;border-radius:5px}
 .mw__nx{font-size:12px;color:var(--muted);line-height:1.35}
 .mw__nx b{color:var(--text);font-weight:600}
-.moon{--moon-lit:#DFDBD0;--moon-dark:#0B1A2E;position:relative;width:104px;height:104px;flex:none;border-radius:50%;
-  background:var(--moon-dark);overflow:hidden;
-  box-shadow:inset 0 0 6px rgba(5,12,24,.7),
-    0 0 calc(10px + var(--g)*18px) rgba(235,230,216,calc(.10 + var(--g)*.22)),
-    0 0 calc(30px + var(--g)*34px) rgba(175,194,218,calc(.04 + var(--g)*.09));
-  animation:breathe 7s ease-in-out infinite}
-.moon__phase{position:absolute;inset:0;border-radius:50%;transform:rotate(var(--rot-lit))}
-.moon__half{position:absolute;top:0;bottom:0;right:0;width:50%;background:var(--moon-lit)}
-.moon__dark,.moon__lit{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);border-radius:50%;
-  filter:blur(1.4px)}
-.moon__dark{background:var(--moon-dark);width:var(--wd);animation:mdark 2.6s cubic-bezier(.35,.1,.25,1) both}
-.moon__lit{background:var(--moon-lit);width:var(--wl);animation:mlit 2.6s cubic-bezier(.35,.1,.25,1) both}
-/* Lapisan tekstur maria (kelinci bulan) dan kawah terang diputar sesuai orientasi langit Jakarta */
-.moon__tex,.moon__craters{position:absolute;inset:0;border-radius:50%;pointer-events:none;
-  background-size:100% 100%;background-repeat:no-repeat;transform:rotate(var(--rot-tex))}
-.moon__tex{mix-blend-mode:multiply}
-.moon__craters{mix-blend-mode:screen}
-/* Earthshine tipis: cukup samar agar sisi gelap tetap menyatu dengan panel */
-.moon__earth{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:screen;
-  background:radial-gradient(circle at 50% 50%,rgba(74,114,164,.14) 0,rgba(74,114,164,.06) 65%,transparent 100%)}
-/* Cahaya matahari matte & limb darkening ikut berputar selaras dengan arah sisi terang */
+.moon-wrap{position:relative;width:104px;height:104px;flex:none}
+.moon-wrap--lit{animation:breathe 7s ease-in-out infinite}
+.moon__glow{position:absolute;left:-44px;top:-44px;width:192px;height:192px;pointer-events:none;z-index:1}
+.moon{position:relative;z-index:2;width:104px;height:104px;border-radius:50%;background:#091526;overflow:hidden;
+  box-shadow:inset 0 0 5px rgba(3,9,18,.85)}
+/* Tekstur sisi gelap super samar (earthshine) agar piringan menyatu alami dengan panel saat fase sabit/baru */
+.moon__earth-tex{position:absolute;inset:-8%;border-radius:50%;pointer-events:none;
+  background-size:100% 100%;background-repeat:no-repeat;opacity:.08;filter:grayscale(1) contrast(1.1)}
+.moon__earth{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 50% 50%,rgba(62,96,140,.13) 0%,rgba(36,62,98,.06) 68%,rgba(8,18,34,.22) 100%)}
+/* Lapisan permukaan terang: dipotong tepat mengikuti terminator fase bulan sehingga sisi gelap tetap padam */
+.moon__lit-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none;
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.moon__base{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle at 46% 44%,#EFE8D8 0%,#E3D9C4 56%,#CFC3AC 88%,#B7AA93 100%)}
+.moon__tex,.moon__craters{position:absolute;inset:-8%;border-radius:50%;pointer-events:none;
+  background-size:100% 100%;background-repeat:no-repeat}
+.moon__tex{mix-blend-mode:multiply;opacity:.92}
+.moon__craters{mix-blend-mode:screen;opacity:.88}
+/* Cahaya matahari matte & limb darkening selaras dengan arah sisi terang */
 .moon__shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:soft-light;
-  transform:rotate(var(--rot-lit));
-  background:radial-gradient(circle 68px at 78% 46%,rgba(255,250,238,.42) 0,rgba(255,250,238,.16) 55%,transparent 100%)}
-.moon__limb{position:absolute;inset:0;border-radius:50%;pointer-events:none;transform:rotate(var(--rot-lit));
-  background:radial-gradient(circle at 78% 48%,rgba(8,20,36,0) 46%,rgba(8,20,36,.34) 78%,rgba(5,13,25,.70) 100%)}
-/* Sapuan fase saat dimuat: bulan baru -> fase sekarang (bayangan menyusut, lalu sisi terang melebar) */
-@keyframes mdark{from{width:100%}to{width:var(--wd)}}
-@keyframes mlit{0%,50%{width:0%}to{width:var(--wl)}}
-@keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.07)}}
-@media (prefers-reduced-motion:reduce){.moon,.moon__dark,.moon__lit{animation:none}}
+  background:radial-gradient(circle 72px at 82% 50%,rgba(255,251,240,.46) 0%,rgba(255,248,232,.18) 54%,rgba(24,30,42,.18) 100%)}
+.moon__limb{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 66% 50%,rgba(10,16,26,0) 52%,rgba(10,16,26,.22) 78%,rgba(6,11,20,.54) 100%)}
+@keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.06)}}
+@media (prefers-reduced-motion:reduce){.moon-wrap--lit{animation:none}}
 
 /* Faktor astronomis (di samping fase bulan) */
 .as{flex:1 1 340px;min-width:320px;max-width:600px;align-self:stretch;display:flex;flex-direction:column;
@@ -531,62 +532,104 @@ def staff_water_css() -> str:
 
 
 def moon_tex_css() -> str:
-    """Peta permukaan bulan nyata (SVG data URI, orientasi dasar Utara di atas):
-    dataran basal maria membentuk siluet Kelinci Bulan (Imbrium, Procellarum, Serenitatis,
-    Tranquillitatis, Crisium, Foecunditatis, Nectaris) serta kawah terang dataran tinggi
-    (Tycho beserta pancaran sinarnya, Copernicus, Kepler, Aristarchus)."""
+    """Peta permukaan bulan selenografis organik (SVG data URI, orientasi dasar Utara di atas):
+    memakai fractal noise & displacement map agar batas dataran basal maria (Imbrium, Procellarum,
+    Serenitatis, Tranquillitatis, Crisium, Foecunditatis, Nubium, Humorum) terlihat natural
+    bertekstur geologis, dilengkapi dataran tinggi berkawah dan pancaran sinar Tycho & Copernicus."""
     def uri(svg: str) -> str:
         s = re.sub(r"\s+", " ", svg.strip())
         s = s.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
         return f'url("data:image/svg+xml,{s}")'
 
     maria_svg = """
-    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>
       <defs>
-        <filter id='b' x='-15%' y='-15%' width='130%' height='130%'>
-          <feGaussianBlur stdDeviation='1.6'/>
+        <filter id='nat-mare' x='-15%' y='-15%' width='130%' height='130%'>
+          <feTurbulence type='fractalNoise' baseFrequency='0.055' numOctaves='4' seed='17' result='n1'/>
+          <feDisplacementMap in='SourceGraphic' in2='n1' scale='11' xChannelSelector='R' yChannelSelector='G' result='w1'/>
+          <feGaussianBlur in='w1' stdDeviation='1.4' result='b1'/>
+          <feTurbulence type='fractalNoise' baseFrequency='0.14' numOctaves='3' seed='41' result='n2'/>
+          <feComposite in='b1' in2='n2' operator='arithmetic' k1='0.35' k2='0.82' k3='0.06' k4='0'/>
+        </filter>
+        <filter id='micro-grain' x='0%' y='0%' width='100%' height='100%'>
+          <feTurbulence type='turbulence' baseFrequency='0.24' numOctaves='3' seed='9'/>
+          <feColorMatrix type='matrix' values='0 0 0 0 0.42  0 0 0 0 0.39  0 0 0 0 0.35  0 0 0 0.14 0'/>
         </filter>
       </defs>
-      <g filter='url(#b)' fill='#5A5650'>
-        <path d='M28 19 Q46 14 63 20 Q56 23 44 22 Q33 22 28 19 Z' fill-opacity='.42'/>
-        <ellipse cx='37' cy='33' rx='14.5' ry='13.2' fill-opacity='.52'/>
-        <ellipse cx='26' cy='25' rx='4.5' ry='3.5' fill-opacity='.44'/>
-        <path d='M22 29 C14 36 13 50 20 62 C25 69 32 65 31 56 C29 49 27 42 29 35 Z' fill-opacity='.46'/>
-        <ellipse cx='48' cy='43' rx='6.5' ry='5.0' fill-opacity='.44'/>
-        <ellipse cx='55' cy='33' rx='9.5' ry='9.0' fill-opacity='.50'/>
-        <ellipse cx='62' cy='44' rx='10.5' ry='9.2' fill-opacity='.52'/>
-        <ellipse cx='81' cy='36' rx='4.2' ry='5.8' transform='rotate(-12 81 36)' fill-opacity='.54'/>
-        <ellipse cx='74' cy='55' rx='5.0' ry='10.8' transform='rotate(-22 74 55)' fill-opacity='.48'/>
-        <ellipse cx='64' cy='60' rx='4.4' ry='8.5' transform='rotate(-18 64 60)' fill-opacity='.46'/>
-        <ellipse cx='39' cy='65' rx='9.5' ry='6.8' fill-opacity='.38'/>
-        <ellipse cx='26' cy='66' rx='4.8' ry='4.5' fill-opacity='.42'/>
+      <rect width='200' height='200' filter='url(#micro-grain)'/>
+      <g filter='url(#nat-mare)' fill='#7D7366'>
+        <!-- Mare Frigoris & dataran utara -->
+        <path d='M52 34 Q88 24 128 36 Q116 44 90 42 Q66 43 52 34 Z' fill-opacity='.34'/>
+        <!-- Mare Imbrium & Sinus Iridum -->
+        <ellipse cx='74' cy='66' rx='28' ry='25' fill-opacity='.44'/>
+        <circle cx='53' cy='51' r='8.5' fill-opacity='.36'/>
+        <!-- Oceanus Procellarum (pesisir barat tidak beraturan) -->
+        <path d='M44 58 C24 72 22 104 37 128 C47 142 62 135 59 116 C55 101 51 85 57 70 Z' fill-opacity='.40'/>
+        <ellipse cx='48' cy='96' rx='16' ry='22' fill-opacity='.32'/>
+        <!-- Mare Serenitatis -->
+        <ellipse cx='111' cy='67' rx='18' ry='17' fill-opacity='.42'/>
+        <!-- Mare Vaporum & Sinus Medii -->
+        <ellipse cx='94' cy='87' rx='12' ry='9' fill-opacity='.36'/>
+        <!-- Mare Tranquillitatis -->
+        <ellipse cx='126' cy='89' rx='21' ry='18' fill-opacity='.45'/>
+        <!-- Mare Crisium -->
+        <ellipse cx='162' cy='72' rx='8.5' ry='11.5' transform='rotate(-12 162 72)' fill-opacity='.48'/>
+        <!-- Mare Foecunditatis & Mare Nectaris -->
+        <ellipse cx='148' cy='111' rx='10.5' ry='21' transform='rotate(-20 148 111)' fill-opacity='.42'/>
+        <ellipse cx='128' cy='121' rx='9' ry='15' transform='rotate(-16 128 121)' fill-opacity='.38'/>
+        <!-- Mare Nubium & Mare Cognitum -->
+        <ellipse cx='78' cy='128' rx='20' ry='14' fill-opacity='.35'/>
+        <!-- Mare Humorum -->
+        <ellipse cx='52' cy='131' rx='10' ry='9.5' fill-opacity='.38'/>
+        <!-- Grimaldi (tepi barat) -->
+        <ellipse cx='22' cy='104' rx='3.2' ry='7.5' fill-opacity='.44'/>
       </g>
     </svg>
     """
     craters_svg = """
-    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>
       <defs>
-        <radialGradient id='h'>
-          <stop offset='0%' stop-color='#FFFDF8' stop-opacity='.55'/>
-          <stop offset='45%' stop-color='#FFFDF8' stop-opacity='.18'/>
-          <stop offset='100%' stop-color='#FFFDF8' stop-opacity='0'/>
+        <radialGradient id='ray-bright'>
+          <stop offset='0%' stop-color='#FFFDF8' stop-opacity='.48'/>
+          <stop offset='40%' stop-color='#FFFDF6' stop-opacity='.16'/>
+          <stop offset='100%' stop-color='#FFFDF6' stop-opacity='0'/>
+        </radialGradient>
+        <radialGradient id='highland-glow'>
+          <stop offset='0%' stop-color='#FFFDF9' stop-opacity='.22'/>
+          <stop offset='100%' stop-color='#FFFDF9' stop-opacity='0'/>
         </radialGradient>
       </defs>
-      <ellipse cx='50' cy='82' rx='36' ry='18' fill='url(#h)' opacity='.45'/>
-      <circle cx='43' cy='81' r='4.5' fill='url(#h)'/>
-      <g stroke='#FFFDF8' stroke-opacity='.22' stroke-width='.55' stroke-linecap='round'>
-        <line x1='43' y1='81' x2='24' y2='62'/>
-        <line x1='43' y1='81' x2='36' y2='54'/>
-        <line x1='43' y1='81' x2='55' y2='49'/>
-        <line x1='43' y1='81' x2='68' y2='65'/>
-        <line x1='43' y1='81' x2='31' y2='89'/>
+      <!-- Dataran tinggi selatan yang lebih terang -->
+      <ellipse cx='102' cy='162' rx='70' ry='34' fill='url(#highland-glow)'/>
+      <!-- Kawah Tycho & sistem pancaran sinar -->
+      <circle cx='86' cy='160' r='8.5' fill='url(#ray-bright)'/>
+      <circle cx='86' cy='160' r='2.3' fill='#FFFDF8' fill-opacity='.45'/>
+      <g stroke='#FFFDF8' stroke-opacity='.17' stroke-width='.9' stroke-linecap='round'>
+        <line x1='86' y1='160' x2='46' y2='122'/>
+        <line x1='86' y1='160' x2='72' y2='106'/>
+        <line x1='86' y1='160' x2='112' y2='96'/>
+        <line x1='86' y1='160' x2='138' y2='128'/>
+        <line x1='86' y1='160' x2='62' y2='176'/>
       </g>
-      <circle cx='35' cy='46' r='4.2' fill='url(#h)'/>
-      <circle cx='24' cy='43' r='2.8' fill='url(#h)'/>
-      <circle cx='21' cy='33' r='2.5' fill='url(#h)'/>
+      <!-- Kawah Copernicus, Kepler, Aristarchus, Proclus -->
+      <circle cx='70' cy='92' r='8' fill='url(#ray-bright)'/>
+      <circle cx='70' cy='92' r='2' fill='#FFFDF8' fill-opacity='.38'/>
+      <circle cx='48' cy='86' r='5.5' fill='url(#ray-bright)'/>
+      <circle cx='42' cy='66' r='5' fill='url(#ray-bright)'/>
+      <circle cx='149' cy='77' r='4.2' fill='url(#ray-bright)'/>
+      <!-- Tekstur kawah-kawah kecil di dataran tinggi -->
+      <g fill='none' stroke='#FFFDF8' stroke-opacity='.15' stroke-width='.7'>
+        <circle cx='106' cy='144' r='4.5'/><circle cx='120' cy='154' r='5.2'/>
+        <circle cx='66' cy='146' r='4.8'/><circle cx='96' cy='122' r='3.5'/>
+        <circle cx='116' cy='46' r='3.8'/><circle cx='90' cy='48' r='3.2'/>
+        <circle cx='134' cy='140' r='4.0'/><circle cx='78' cy='172' r='3.6'/>
+      </g>
     </svg>
     """
-    return f".moon__tex{{background-image:{uri(maria_svg)}}}.moon__craters{{background-image:{uri(craters_svg)}}}"
+    t_uri = uri(maria_svg)
+    c_uri = uri(craters_svg)
+    return (f".moon__tex,.moon__earth-tex{{background-image:{t_uri}}}"
+            f".moon__craters{{background-image:{c_uri}}}")
 
 
 def inject_css() -> None:
@@ -698,19 +741,22 @@ def play_audio(file_path: str) -> None:
 
 
 # =========================================================================
-# 3b. FASE BULAN & ORIENTASI LANGIT JAKARTA (hitungan astronomi lokal, tanpa API)
-#     Waktu bulan baru/purnama: algoritma Meeus "Astronomical Algorithms" bab 49 (akurasi beberapa menit).
-#     Iluminasi dan fase: interpolasi elongasi antara dua peristiwa (bulan baru <-> purnama).
-#     Orientasi piringan & kelinci bulan: sudut paralaktik Jakarta (bab 14), sudut posisi sisi terang
-#     (bab 48), dan sudut posisi kutub bulan (bab 53) agar kemiringan sabit dan kelinci sesuai langit nyata.
+# 3b. FASE BULAN & POSISI LANGIT STASIUN (hitungan astronomi lokal presisi, tanpa API)
+#     - Waktu bulan baru/purnama: algoritma Meeus "Astronomical Algorithms" bab 49.
+#     - Koordinat bulan ELP-2000/82 ringkas (bab 47) & matahari (bab 25), dikoreksi paralaks
+#       toposentris (bab 40) sesuai lintang & bujur masing-masing stasiun.
+#     - Elongasi, sudut fase & fraksi iluminasi toposentris (bab 48), sudut paralaktik q (bab 14),
+#       sudut posisi sisi terang chi (bab 48), sudut sumbu kutub P & librasi optik/diurnal (bab 53).
 # =========================================================================
 SINODIK_HARI = 29.530588861
 DELTA_T_DETIK = 69.0                 # TT - UT, perkiraan untuk 2026
 UTC_OFFSET_WIB = timedelta(hours=7)
-MOON_OBS_LAT = -6.11                 # lintang referensi Jakarta / Tanjung Priok (derajat, +U / -S)
-MOON_OBS_LON = 106.88                # bujur referensi Jakarta / Tanjung Priok (derajat, +T / -B)
+MOON_OBS_LAT = -6.110                # lintang default Jakarta / Tanjung Priok (derajat, +U / -S)
+MOON_OBS_LON = 106.880               # bujur default Jakarta / Tanjung Priok (derajat, +T / -B)
 NAMA_FASE_ID = ["Bulan Baru", "Sabit Awal", "Kuartal Pertama", "Cembung Awal",
                 "Purnama", "Cembung Akhir", "Kuartal Akhir", "Sabit Akhir"]
+ARAH_MATA_ANGIN = ["Utara", "Timur Laut", "Timur", "Tenggara",
+                   "Selatan", "Barat Daya", "Barat", "Barat Laut"]
 EPOCH_UNIX = datetime(1970, 1, 1)
 
 
@@ -761,75 +807,114 @@ def _syzygies(utc_from: datetime, utc_to: datetime) -> list[tuple[datetime, str]
     return sorted(out)
 
 
-def _elongation(utc: datetime) -> float:
-    """Elongasi bulan-matahari (derajat, 0 = bulan baru, 180 = purnama). Suku utama Meeus bab 47."""
-    jde = 2440587.5 + (utc - EPOCH_UNIX).total_seconds() / 86400 + DELTA_T_DETIK / 86400
-    T = (jde - 2451545.0) / 36525
-    r = math.radians
-    D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T**2 + T**3 / 545868
-    M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T**2
-    Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T**2 + T**3 / 69699
-    F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T**2
-    e = (D + 6.288774 * math.sin(r(Mp)) + 1.274027 * math.sin(r(2 * D - Mp))
-         + 0.658314 * math.sin(r(2 * D)) + 0.213618 * math.sin(r(2 * Mp))
-         - 2.099718 * math.sin(r(M)) - 0.114332 * math.sin(r(2 * F))
-         - 0.019993 * math.sin(r(2 * M)))
-    return e % 360
-
-
 def moon_events(start_wib: datetime, end_wib: datetime) -> list[tuple[datetime, str]]:
     """Bulan baru / purnama yang jatuh dalam rentang (waktu WIB)."""
     ev = _syzygies(start_wib - UTC_OFFSET_WIB, end_wib - UTC_OFFSET_WIB)
     return [(t + UTC_OFFSET_WIB, kind) for t, kind in ev if start_wib <= t + UTC_OFFSET_WIB <= end_wib]
 
 
-def _moon_jakarta_angles(utc: datetime) -> tuple[float, float, float]:
-    """Hitung sudut putar CSS searah jarum jam (derajat) untuk tampilan bulan asli di langit Jakarta:
-    (rot_tex untuk permukaan kelinci bulan, rot_lit untuk sisi terang/terminator, alt ketinggian horizon)."""
-    ra, dec, T, eps = _moon_equatorial(utc)
-    _, _, _, M, _, _, _ = _moon_args(utc)
+def _moon_topocentric_state(utc: datetime, lat_deg: float, lon_deg: float) -> dict:
+    """Hitung posisi astronomis toposentris bulan secara presisi (Meeus bab 14, 25, 40, 47, 48, 53):
+    elongasi, iluminasi, sudut rotasi permukaan &terminator, ketinggian, azimut, dan librasi."""
+    ra_geo, dec_geo, lon_ecl, lat_ecl, dist_km, T, eps = _moon_equatorial_full(utc)
+    _, _, _, M, _, F, _ = _moon_args(utc)
     r = math.radians
 
-    # Koordinat ekuatorial matahari (Meeus bab 25) -> sudut posisi sisi terang chi (bab 48)
+    # Waktu sideris lokal stasiun & paralaks toposentris bulan (Meeus bab 11 & 40)
+    jd_ut = 2440587.5 + (utc - EPOCH_UNIX).total_seconds() / 86400
+    tu = (jd_ut - 2451545.0) / 36525.0
+    gmst = (280.46061837 + 360.98564736629 * (jd_ut - 2451545.0)
+            + 0.000387933 * tu**2 - tu**3 / 38710000.0) % 360
+    lst = r((gmst + lon_deg) % 360)
+    ha_geo = lst - ra_geo
+    phi = r(lat_deg)
+    u = math.atan(0.99664719 * math.tan(phi))
+    rho_sin_phi = 0.99664719 * math.sin(u)
+    rho_cos_phi = math.cos(u)
+    sin_pi = 6378.137 / dist_km
+    dra = math.atan2(-rho_cos_phi * sin_pi * math.sin(ha_geo),
+                     math.cos(dec_geo) - rho_cos_phi * sin_pi * math.cos(ha_geo))
+    ra = ra_geo + dra
+    dec = math.atan2((math.sin(dec_geo) - rho_sin_phi * sin_pi) * math.cos(dra),
+                     math.cos(dec_geo) - rho_cos_phi * sin_pi * math.cos(ha_geo))
+    ha = lst - ra
+
+    # Koordinat ekuatorial & jarak Matahari (Meeus bab 25)
     L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T**2
+    e_earth = 0.016708634 - 0.000042037 * T - 0.0000001267 * T**2
     C = ((1.914602 - 0.004817 * T - 0.000014 * T**2) * math.sin(r(M))
          + (0.019993 - 0.000101 * T) * math.sin(r(2 * M)) + 0.000289 * math.sin(r(3 * M)))
     Om = r(125.04452 - 1934.136261 * T)
     lam0 = r(L0 + C - 0.00569 - 0.00478 * math.sin(Om))
+    nu_sun = r(M) + r(C)
+    R_sun_km = (1.000001018 * (1 - e_earth**2) / (1 + e_earth * math.cos(nu_sun))) * 149597870.7
     ra0 = math.atan2(math.cos(eps) * math.sin(lam0), math.cos(lam0))
     dec0 = math.asin(math.sin(eps) * math.sin(lam0))
+
+    # Elongasi toposentris, sudut fase & fraksi iluminasi aktual (Meeus bab 48)
+    cos_psi = max(-1.0, min(1.0, math.sin(dec0) * math.sin(dec)
+                            + math.cos(dec0) * math.cos(dec) * math.cos(ra0 - ra)))
+    psi = math.acos(cos_psi)
+    inc_phase = math.atan2(R_sun_km * math.sin(psi), dist_km - R_sun_km * cos_psi)
+    illum = (1.0 + math.cos(inc_phase)) / 2.0
+    waxing = math.sin(ra - ra0) > 0
+    elong = math.degrees(psi) if waxing else 360.0 - math.degrees(psi)
+
+    # Sudut posisi sisi terang chi (Meeus bab 48)
     chi = math.degrees(math.atan2(
         math.cos(dec0) * math.sin(ra0 - ra),
         math.sin(dec0) * math.cos(dec) - math.cos(dec0) * math.sin(dec) * math.cos(ra0 - ra),
     )) % 360
 
-    # Sudut posisi sumbu kutub utara bulan P (Meeus bab 53)
+    # Sudut posisi sumbu kutub utara bulan P & librasi optik + diurnal (Meeus bab 53)
     inc = r(1.54242)
     x = math.sin(inc) * math.sin(Om)
     y = math.sin(inc) * math.cos(Om) * math.cos(eps) - math.cos(inc) * math.sin(eps)
     omega = math.atan2(x, y)
-    pa_axis = math.degrees(math.asin(max(-1.0, min(1.0, math.hypot(x, y) * math.cos(ra - omega) / math.cos(dec)))))
+    pa_axis_rad = math.asin(max(-1.0, min(1.0, math.hypot(x, y) * math.cos(ra - omega) / math.cos(dec))))
+    pa_axis = math.degrees(pa_axis_rad)
 
-    # Waktu sideris lokal Jakarta -> sudut paralaktik q (bab 14) & ketinggian di atas horizon
-    jd_ut = 2440587.5 + (utc - EPOCH_UNIX).total_seconds() / 86400
-    tu = (jd_ut - 2451545.0) / 36525.0
-    gmst = (280.46061837 + 360.98564736629 * (jd_ut - 2451545.0) + 0.000387933 * tu**2 - tu**3 / 38710000.0) % 360
-    lst = r((gmst + MOON_OBS_LON) % 360)
-    ha = lst - ra
-    phi = r(MOON_OBS_LAT)
+    W = lon_ecl - Om
+    A_lib = math.atan2(math.sin(W) * math.cos(lat_ecl) * math.cos(inc) - math.sin(lat_ecl) * math.sin(inc),
+                       math.cos(W) * math.cos(lat_ecl))
+    lib_l = ((math.degrees(A_lib) - F + 180.0) % 360.0) - 180.0
+    lib_b = -math.degrees(math.asin(max(-1.0, min(1.0,
+        math.sin(W) * math.cos(lat_ecl) * math.sin(inc) + math.sin(lat_ecl) * math.cos(inc)))))
+    ddec = dec - dec_geo
+    lib_l -= math.degrees(dra * math.cos(dec) * math.cos(pa_axis_rad) - ddec * math.sin(pa_axis_rad))
+    lib_b -= math.degrees(dra * math.cos(dec) * math.sin(pa_axis_rad) + ddec * math.cos(pa_axis_rad))
+
+    # Sudut paralaktik q, ketinggian (dengan refraksi atmosfer), dan azimut lokal stasiun (bab 13 & 14)
     q = math.degrees(math.atan2(math.sin(ha), math.tan(phi) * math.cos(dec) - math.sin(dec) * math.cos(ha)))
-    alt = math.degrees(math.asin(math.sin(phi) * math.sin(dec) + math.cos(phi) * math.cos(dec) * math.cos(ha)))
+    alt_true = math.degrees(math.asin(max(-1.0, min(1.0,
+        math.sin(phi) * math.sin(dec) + math.cos(phi) * math.cos(dec) * math.cos(ha)))))
+    alt = alt_true
+    if alt_true > -1.0:
+        # Koreksi refraksi atmosfer Saemundsson (Meeus bab 16, dalam derajat)
+        ref = 1.02 / math.tan(r(alt_true + 10.3 / (alt_true + 5.11))) / 60.0
+        alt = alt_true + max(0.0, ref)
+    az = (math.degrees(math.atan2(math.sin(ha), math.cos(ha) * math.sin(phi) - math.tan(dec) * math.cos(phi))) + 180.0) % 360
 
     rot_tex = (q - pa_axis) % 360
     rot_lit = (q - chi + 270) % 360
-    return rot_tex, rot_lit, alt
+    return {
+        "elong": elong, "illum": illum, "waxing": waxing,
+        "rot_tex": rot_tex, "rot_lit": rot_lit,
+        "alt": alt, "az": az,
+        "lib_x": max(-4.0, min(4.0, -lib_l * 0.42)),
+        "lib_y": max(-4.0, min(4.0, lib_b * 0.42)),
+    }
 
 
-def moon_info(now_wib: datetime) -> dict:
+def moon_info(now_wib: datetime, stn: Optional[Station] = None) -> dict:
     utc = now_wib - UTC_OFFSET_WIB
+    lat = stn.lat if stn is not None else MOON_OBS_LAT
+    lon = stn.lon if stn is not None else MOON_OBS_LON
+    lokasi = stn.nama if stn is not None else "Jakarta"
     ev = _syzygies(utc, utc)
-    elong = _elongation(utc)                                        # 0 = baru, 180 = purnama
-    illum = (1 - math.cos(math.radians(elong))) / 2
+    topo = _moon_topocentric_state(utc, lat, lon)
+    elong = topo["elong"]                                           # 0 = baru, 180 = purnama
+    illum = topo["illum"]
     prev_new = max(e[0] for e in ev if e[1] == "new" and e[0] <= utc)
     next_new = min(e[0] for e in ev if e[1] == "new" and e[0] > utc)
     next_full = min(e[0] for e in ev if e[1] == "full" and e[0] > utc)
@@ -847,35 +932,96 @@ def moon_info(now_wib: datetime) -> dict:
         tide, tide_key = "Pasang perbani (neap)", "neap"
     else:
         tide, tide_key = "Transisi spring dan neap", "mid"
-    rot_tex, rot_lit, alt = _moon_jakarta_angles(utc)
+    arah = ARAH_MATA_ANGIN[int(((topo["az"] + 22.5) % 360) // 45)]
     return {
-        "elong": elong, "illum": illum, "waxing": elong < 180,
+        "elong": elong, "illum": illum, "waxing": topo["waxing"],
         "nama": NAMA_FASE_ID[sektor], "umur": (utc - prev_new).total_seconds() / 86400,
         "next_new": next_new + UTC_OFFSET_WIB, "next_full": next_full + UTC_OFFSET_WIB,
         "tide": tide, "tide_key": tide_key,
-        "rot_tex": rot_tex, "rot_lit": rot_lit, "alt": alt,
+        "rot_tex": topo["rot_tex"], "rot_lit": topo["rot_lit"],
+        "alt": topo["alt"], "az": topo["az"], "arah": arah,
+        "lib_x": topo["lib_x"], "lib_y": topo["lib_y"], "lokasi": lokasi,
     }
 
 
+def _lit_phase_path(f: float, r: float = 52.0) -> str:
+    """Path SVG kurva bukaan bulan pada koordinat lokal (pusat r,r; arah matahari di kanan +x)."""
+    if f <= 0.004:
+        return ""
+    if f >= 0.996:
+        return f"M {r:g} 0 A {r:g} {r:g} 0 1 1 {r:g} {2 * r:g} A {r:g} {r:g} 0 1 1 {r:g} 0 Z"
+    rx = abs(1.0 - 2.0 * f) * r
+    sweep = 1 if f > 0.5 else 0
+    return f"M {r:g} 0 A {r:g} {r:g} 0 0 1 {r:g} {2 * r:g} A {rx:.2f} {r:g} 0 0 {sweep} {r:g} 0 Z"
+
+
 def moon_disc_html(info: dict) -> str:
-    f = info["illum"]
-    w = abs(1 - 2 * f) * 100                      # lebar elips terminator (% diameter)
-    wd, wl = (w, 0.0) if f < 0.5 else (0.0, w)    # sabit: elips gelap; cembung: elips terang
-    ket_langit = (f"ketinggian {info['alt']:.0f}° di atas horizon Jakarta"
-                  if info["alt"] >= 0 else f"{abs(info['alt']):.0f}° di bawah horizon Jakarta")
+    f = max(0.0, min(1.0, float(info["illum"])))
+    rot_lit = info["rot_lit"]
+    rot_tex = info["rot_tex"]
+    lib_x = info.get("lib_x", 0.0)
+    lib_y = info.get("lib_y", 0.0)
+    lit_path = _lit_phase_path(f, 52.0)
+
+    # Efek cahaya hanya muncul pada bukaan bulan yang bersinar; saat tertutup (f <= 1.5%), nol cahaya keluar
+    if f <= 0.015 or not lit_path:
+        glow_op = 0.0
+        glow_svg = ""
+    else:
+        glow_op = min(0.92, ((f - 0.015) / 0.985) ** 0.85 * 0.88)
+        glow_svg = (
+            f'<svg class="moon__glow" viewBox="-44 -44 192 192" aria-hidden="true">'
+            f'<defs><filter id="bmkgMoonGlow" x="-60%" y="-60%" width="220%" height="220%">'
+            f'<feGaussianBlur in="SourceGraphic" stdDeviation="5.5" result="b1"/>'
+            f'<feGaussianBlur in="SourceGraphic" stdDeviation="13" result="b2"/>'
+            f'<feGaussianBlur in="SourceGraphic" stdDeviation="23" result="b3"/>'
+            f'<feMerge><feMergeNode in="b3"/><feMergeNode in="b2"/><feMergeNode in="b1"/></feMerge>'
+            f'</filter></defs>'
+            f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op:.3f}">'
+            f'<path d="{lit_path}" fill="#F6EEDB"/></g></svg>'
+        )
+
+    # Mask SVG untuk membatasi permukaan bulan yang terang hanya pada bagian yang tersinari matahari
+    if lit_path:
+        mask_svg = (
+            f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 104'>"
+            f"<defs><filter id='t' x='-15%' y='-15%' width='130%' height='130%'>"
+            f"<feGaussianBlur stdDeviation='1.35'/></filter></defs>"
+            f"<g transform='rotate({rot_lit:.1f} 52 52)' filter='url(#t)'>"
+            f"<path d='{lit_path}' fill='#fff'/></g></svg>"
+        )
+        mask_uri = 'url("data:image/svg+xml,' + mask_svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E") + '")'
+        lit_html = (
+            f'<div class="moon__lit-wrap" style="-webkit-mask-image:{mask_uri};mask-image:{mask_uri}">'
+            f'<div class="moon__base"></div>'
+            f'<div class="moon__tex" style="transform:translate({lib_x:.1f}px,{lib_y:.1f}px) rotate({rot_tex:.1f}deg)"></div>'
+            f'<div class="moon__craters" style="transform:translate({lib_x:.1f}px,{lib_y:.1f}px) rotate({rot_tex:.1f}deg)"></div>'
+            f'<div class="moon__shine" style="transform:rotate({rot_lit:.1f}deg)"></div>'
+            f'<div class="moon__limb" style="transform:rotate({rot_lit:.1f}deg)"></div>'
+            f'</div>'
+        )
+    else:
+        lit_html = ""
+
+    lokasi = info.get("lokasi", "Jakarta")
+    arah = info.get("arah", "")
+    ket_langit = (f"ketinggian {info['alt']:.0f}° ({arah}) di atas horizon {lokasi}"
+                  if info["alt"] >= 0 else f"{abs(info['alt']):.0f}° ({arah}) di bawah horizon {lokasi}")
     label = f"{info['nama']}, iluminasi {f * 100:.0f}%, {ket_langit}"
-    return (f'<div class="moon" role="img" aria-label="{label}" title="{label}" '
-            f'style="--wd:{wd:.1f}%;--wl:{wl:.1f}%;--g:{f:.2f};'
-            f'--rot-tex:{info["rot_tex"]:.1f}deg;--rot-lit:{info["rot_lit"]:.1f}deg">'
-            f'<div class="moon__phase"><div class="moon__half"></div>'
-            f'<div class="moon__dark"></div><div class="moon__lit"></div></div>'
-            f'<div class="moon__tex"></div><div class="moon__craters"></div>'
-            f'<div class="moon__earth"></div><div class="moon__shine"></div>'
-            f'<div class="moon__limb"></div></div>')
+    wrap_cls = "moon-wrap moon-wrap--lit" if glow_op > 0 else "moon-wrap"
+    return (
+        f'<div class="{wrap_cls}" role="img" aria-label="{label}" title="{label}">'
+        f'{glow_svg}'
+        f'<div class="moon">'
+        f'<div class="moon__earth-tex" style="transform:translate({lib_x:.1f}px,{lib_y:.1f}px) rotate({rot_tex:.1f}deg)"></div>'
+        f'<div class="moon__earth"></div>'
+        f'{lit_html}'
+        f'</div></div>'
+    )
 
 
-def moon_widget_html(now: datetime) -> str:
-    mi = moon_info(now)
+def moon_widget_html(now: datetime, stn: Optional[Station] = None) -> str:
+    mi = moon_info(now, stn)
     chip = {"spring": "background:rgba(251,191,36,.16);color:#FCD34D",
             "neap": "background:rgba(56,189,248,.14);color:#7DD3FC",
             "mid": "background:rgba(147,169,193,.14);color:#93A9C1"}[mi["tide_key"]]
@@ -949,6 +1095,26 @@ def _moon_args(utc: datetime) -> tuple:
     return T, Lp, D, M, Mp, F, E
 
 
+def _moon_equatorial_full(utc: datetime) -> tuple[float, float, float, float, float, float, float]:
+    """Koordinat geosentris bulan lengkap: (ra, dec, lon_ecl, lat_ecl, dist_km, T, eps)."""
+    T, Lp, D, M, Mp, F, E = _moon_args(utc)
+    r = math.radians
+    A1, A2, A3 = 119.75 + 131.849 * T, 53.09 + 479264.290 * T, 313.45 + 481266.484 * T
+    sl = sum(c * E ** abs(m) * math.sin(r(d * D + m * M + mp * Mp + f * F)) for d, m, mp, f, c, _ in _MOON_LR)
+    sl += 3958 * math.sin(r(A1)) + 1962 * math.sin(r(Lp - F)) + 318 * math.sin(r(A2))
+    sr = sum(c * E ** abs(m) * math.cos(r(d * D + m * M + mp * Mp + f * F)) for d, m, mp, f, _, c in _MOON_LR if c)
+    sb = sum(c * E ** abs(m) * math.sin(r(d * D + m * M + mp * Mp + f * F)) for d, m, mp, f, c in _MOON_B)
+    sb += (-2235 * math.sin(r(Lp)) + 382 * math.sin(r(A3)) + 175 * math.sin(r(A1 - F))
+           + 175 * math.sin(r(A1 + F)) + 127 * math.sin(r(Lp - Mp)) - 115 * math.sin(r(Lp + Mp)))
+    dist_km = 385000.56 + sr / 1000.0
+    lon_ecl = r((Lp + sl / 1e6) % 360)
+    lat_ecl = r(sb / 1e6)
+    eps = r(23.439291 - 0.0130042 * T)
+    ra = math.atan2(math.sin(lon_ecl) * math.cos(eps) - math.tan(lat_ecl) * math.sin(eps), math.cos(lon_ecl))
+    dec = math.asin(math.sin(lat_ecl) * math.cos(eps) + math.cos(lat_ecl) * math.sin(eps) * math.sin(lon_ecl))
+    return ra, dec, lon_ecl, lat_ecl, dist_km, T, eps
+
+
 def _moon_distance(utc: datetime) -> float:
     """Jarak pusat bumi ke pusat bulan (km)."""
     _, _, D, M, Mp, F, E = _moon_args(utc)
@@ -960,18 +1126,7 @@ def _moon_distance(utc: datetime) -> float:
 
 def _moon_equatorial(utc: datetime) -> tuple[float, float, float, float]:
     """Asensio rekta & deklinasi bulan (radian), beserta T dan kemiringan ekliptika eps (radian)."""
-    T, Lp, D, M, Mp, F, E = _moon_args(utc)
-    r = math.radians
-    A1, A2, A3 = 119.75 + 131.849 * T, 53.09 + 479264.290 * T, 313.45 + 481266.484 * T
-    sl = sum(c * E ** abs(m) * math.sin(r(d * D + m * M + mp * Mp + f * F)) for d, m, mp, f, c, _ in _MOON_LR)
-    sl += 3958 * math.sin(r(A1)) + 1962 * math.sin(r(Lp - F)) + 318 * math.sin(r(A2))
-    sb = sum(c * E ** abs(m) * math.sin(r(d * D + m * M + mp * Mp + f * F)) for d, m, mp, f, c in _MOON_B)
-    sb += (-2235 * math.sin(r(Lp)) + 382 * math.sin(r(A3)) + 175 * math.sin(r(A1 - F))
-           + 175 * math.sin(r(A1 + F)) + 127 * math.sin(r(Lp - Mp)) - 115 * math.sin(r(Lp + Mp)))
-    lon, lat = r((Lp + sl / 1e6) % 360), r(sb / 1e6)
-    eps = r(23.439291 - 0.0130042 * T)
-    ra = math.atan2(math.sin(lon) * math.cos(eps) - math.tan(lat) * math.sin(eps), math.cos(lon))
-    dec = math.asin(math.sin(lat) * math.cos(eps) + math.cos(lat) * math.sin(eps) * math.sin(lon))
+    ra, dec, _, _, _, T, eps = _moon_equatorial_full(utc)
     return ra, dec, T, eps
 
 
@@ -1342,8 +1497,8 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
                     else:
                         st.button(label, disabled=True, use_container_width=True, key=f"na_{stn.key}_{src.key}")
 
-        pk_ui.render_launcher(stn, now, globals())  
-             
+        pk_ui.render_launcher(stn, now, globals())
+
         with st.expander("Sumber data"):
             obs_list = "".join(f"{x}<br>" for x in stn.sumber_obs)
             html(f'<div class="note"><b>Prediksi</b><br>{stn.sumber_prediksi}<br><br>'
@@ -1550,7 +1705,7 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
           <div class="rd">
             <div class="rd__top">
               <div><div class="rl">{label}</div><div class="big">{big}<small>{unit}</small></div></div>
-              {moon_widget_html(now)}
+              {moon_widget_html(now, stn)}
               {astro_panel_html(now)}
             </div>
             <div class="row"><span class="bd" style="{lv_vars(level)}">{LEVELS[level]['label']}</span>{delta}{meta}</div>

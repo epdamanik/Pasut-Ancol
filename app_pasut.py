@@ -895,7 +895,6 @@ _MOON_RAYS = {
     "Proclus": [(150, 10, .5, .20), (172, 9, .5, .18), (195, 8, .5, .18), (215, 7, .5, .16)],
 }
 
-
 def _sel_xy(lon: float, lat: float, r: float = 52.0) -> tuple[float, float]:
     """Proyeksi ortografik selenografis (bujur, lintang) -> koordinat SVG piringan (pusat r,r; utara di atas)."""
     lo, la = math.radians(lon), math.radians(lat)
@@ -1010,7 +1009,7 @@ def moon_disc_html(info: dict) -> str:
     - Butiran halus (noise) agar tidak tampak seperti gambar vektor yang mulus.
     - Terminator lembut; sisi dekat terminator meredup (matahari rendah), purnama datar tanpa bayangan.
     - Bagian gelap tampak samar oleh cahaya bumi (earthshine): hampir transparan saat cembung dan
-      memudar total di tepi, sehingga tidak membentuk siluet lingkaran. Makin tipis fasenya, makin terbaca.
+      memudar total di tepi, sehingga tidak membentuk siluet lingkaran.
     - Halo tipis dan bulat (bukan mengikuti bentuk fase); saat bulan baru = 0 cahaya."""
     f = max(0.0, min(1.0, float(info["illum"])))
     rot_lit = info["rot_lit"]
@@ -1026,16 +1025,17 @@ def moon_disc_html(info: dict) -> str:
         glow_layer = ""
     else:
         glow_op = min(0.95, ((f - 0.015) / 0.985) ** 0.85 * 0.95)
-        halo_op = glow_op * 0.075 * f            # satu halo BULAT tipis, rata ke segala arah
+        halo_op = glow_op * 0.075 * f             # halo BULAT tipis (naikkan 0.20 -> 0.30 bila kurang terasa)
         glow_layer = (
             f'<g filter="url(#bmkgMoonGlow)">'
             f'<circle cx="52" cy="52" r="50" fill="#FFE8D2" opacity="{halo_op:.3f}"/></g>'
+            f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op * 0.30:.3f}">'
+            f'<path d="{lit_path}" fill="#FFE8D2"/></g>'
         )
 
     shade = 0.18 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
     earth_op = 0.05 + 0.20 * (1.0 - f) ** 2      # keterlihatan tekstur sisi gelap (earthshine)
-    # Cakram sisi gelap: 88% ≈ 0.019 (bersih), 50% ≈ 0.08, 20% ≈ 0.28, 5% ≈ 0.45 (earthshine terbaca saat sabit)
-    dark_op = 0.018 + 0.5 * (1.0 - f) ** 3
+    dark_op = 0.018 + 0.60 * (1.0 - f) ** 1.5     # cakram sisi gelap: 88% ≈ 0.13, bulan baru ≈ 0.70
 
     if lit_path:
         lit_layer = (
@@ -1064,10 +1064,7 @@ def moon_disc_html(info: dict) -> str:
         f'<defs>'
         f'<clipPath id="bmkgMoonDisc"><circle cx="52" cy="52" r="52"/></clipPath>'
         f'<filter id="bmkgMoonGlow" x="-60%" y="-60%" width="220%" height="220%">'
-        f'<feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b1"/>'
-        f'<feGaussianBlur in="SourceGraphic" stdDeviation="12" result="b2"/>'
-        f'<feGaussianBlur in="SourceGraphic" stdDeviation="21" result="b3"/>'
-        f'<feMerge><feMergeNode in="b3"/><feMergeNode in="b2"/><feMergeNode in="b1"/></feMerge>'
+        f'<feGaussianBlur in="SourceGraphic" stdDeviation="14"/>'
         f'</filter>'
         f'<filter id="bmkgTermBlur" x="-15%" y="-15%" width="130%" height="130%">'
         f'<feGaussianBlur stdDeviation="1.6"/>'
@@ -1151,8 +1148,7 @@ def moon_disc_html(info: dict) -> str:
         f'</g></svg>'
     )
     return f'<div class="{wrap_cls}" role="img" aria-label="{label}" title="{label}">{svg}</div>'
-
-
+         
 def moon_widget_html(now: datetime, stn: Optional[Station] = None) -> str:
     mi = moon_info(now, stn)
     chip = {"spring": "background:rgba(251,191,36,.16);color:#FCD34D",
@@ -1162,17 +1158,10 @@ def moon_widget_html(now: datetime, stn: Optional[Station] = None) -> str:
     def fmt(dt: datetime) -> str:
         return f"{dt:%d} {BULAN_SINGKAT[dt.month - 1]}, {dt:%H:%M}"
 
-    # Posisi bulan di langit stasiun terpilih (berbeda per lokasi)
-    if mi["alt"] >= 0:
-        posisi = f'Tinggi {mi["alt"]:.0f}° ke arah {mi["arah"]}'
-    else:
-        posisi = f'Di bawah horizon ({abs(mi["alt"]):.0f}°)'
-
     return (
         f'<div class="mw">{moon_disc_html(mi)}<div class="mw__t">'
         f'<div class="mw__n">{mi["nama"]}</div>'
         f'<div class="mw__s">Iluminasi {mi["illum"] * 100:.0f}%, umur {mi["umur"]:.1f} hari</div>'
-        f'<div class="mw__s">{posisi}</div>'
         f'<div class="mw__tide" style="{chip}">{mi["tide"]}</div>'
         f'<div class="mw__nx">Bulan baru <b>{fmt(mi["next_new"])}</b><br>Purnama <b>{fmt(mi["next_full"])}</b></div>'
         f'</div></div>'

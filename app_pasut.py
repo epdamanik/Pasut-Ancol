@@ -1035,7 +1035,7 @@ def moon_disc_html(info: dict) -> str:
 
     shade = 0.18 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
     earth_op = 0.05 + 0.20 * (1.0 - f) ** 2      # keterlihatan tekstur sisi gelap (earthshine)
-    dark_op = 0.030 + 0.60 * (1.0 - f) ** 1.5     # cakram sisi gelap: 88% ≈ 0.13, bulan baru ≈ 0.70
+    dark_op = 0.018 + 0.60 * (1.0 - f) ** 1.5     # cakram sisi gelap: 88% ≈ 0.13, bulan baru ≈ 0.70
 
     if lit_path:
         lit_layer = (

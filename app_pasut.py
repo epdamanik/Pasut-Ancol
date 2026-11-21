@@ -384,7 +384,7 @@ CSS = """
 .acm__bar div{height:100%;border-radius:2px}
 .acm--empty{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 
-/* Fase bulan (di samping angka TMA) */
+/* Fase bulan (di samping angka TMA) — warna permukaan regolith & pola maria kelinci bulan */
 .rd__top{display:flex;justify-content:flex-start;align-items:center;gap:44px;flex-wrap:wrap}
 .mw{display:flex;gap:16px;align-items:center}
 .mw__t{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -393,38 +393,35 @@ CSS = """
 .mw__tide{align-self:flex-start;font-size:12px;font-weight:600;padding:2px 9px;border-radius:5px}
 .mw__nx{font-size:12px;color:var(--muted);line-height:1.35}
 .mw__nx b{color:var(--text);font-weight:600}
-.moon{--moon-lit:#E3ECF7;--moon-dark:#14263B;position:relative;width:104px;height:104px;flex:none;border-radius:50%;
+.moon{--moon-lit:#DFDBD0;--moon-dark:#0B1A2E;position:relative;width:104px;height:104px;flex:none;border-radius:50%;
   background:var(--moon-dark);overflow:hidden;
-  box-shadow:0 0 0 1px #2A4666,
-    0 0 calc(14px + var(--g)*26px) rgba(190,222,255,calc(.14 + var(--g)*.34)),
-    0 0 calc(42px + var(--g)*44px) rgba(110,170,250,calc(.05 + var(--g)*.14));
+  box-shadow:inset 0 0 6px rgba(5,12,24,.7),
+    0 0 calc(10px + var(--g)*18px) rgba(235,230,216,calc(.10 + var(--g)*.22)),
+    0 0 calc(30px + var(--g)*34px) rgba(175,194,218,calc(.04 + var(--g)*.09));
   animation:breathe 7s ease-in-out infinite}
 .moon__half{position:absolute;top:0;bottom:0;width:50%;background:var(--moon-lit)}
 .moon__dark,.moon__lit{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);border-radius:50%;
-  filter:blur(1.2px)}
+  filter:blur(1.4px)}
 .moon__dark{background:var(--moon-dark);width:var(--wd);animation:mdark 2.6s cubic-bezier(.35,.1,.25,1) both}
 .moon__lit{background:var(--moon-lit);width:var(--wl);animation:mlit 2.6s cubic-bezier(.35,.1,.25,1) both}
-/* Tekstur laut/kawah: tepi lembut, bukan lingkaran keras */
+/* Lapisan tekstur maria (kelinci bulan) dan kawah terang disuntikkan lewat moon_tex_css() */
 .moon__tex{position:absolute;inset:0;border-radius:50%;pointer-events:none;
-  mix-blend-mode:multiply;
-  background:radial-gradient(circle at 30% 34%,rgba(70,92,125,.34) 0,rgba(70,92,125,.18) 8%,transparent 14%),
-    radial-gradient(circle at 63% 26%,rgba(70,92,125,.28) 0,rgba(70,92,125,.14) 5%,transparent 9%),
-    radial-gradient(circle at 56% 62%,rgba(70,92,125,.32) 0,rgba(70,92,125,.16) 9%,transparent 16%),
-    radial-gradient(circle at 26% 72%,rgba(70,92,125,.26) 0,rgba(70,92,125,.12) 4%,transparent 8%),
-    radial-gradient(circle at 78% 55%,rgba(70,92,125,.24) 0,rgba(70,92,125,.12) 4%,transparent 7%)}
-/* Earthshine: sisi gelap diberi semburat biru samar (blend screen: sisi terang tidak terpengaruh) */
+  mix-blend-mode:multiply;background-size:100% 100%;background-repeat:no-repeat}
+.moon__craters{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  mix-blend-mode:screen;background-size:100% 100%;background-repeat:no-repeat}
+/* Earthshine tipis: cukup samar agar sisi gelap tetap menyatu dengan panel */
 .moon__earth{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:screen;
-  background:radial-gradient(circle at 50% 50%,rgba(96,146,206,.26) 0,rgba(96,146,206,.12) 62%,rgba(96,146,206,.04) 100%)}
-/* Kilau cahaya matahari di sisi terang (soft-light: hampir tak memengaruhi sisi gelap); --lx = posisi sisi terang */
+  background:radial-gradient(circle at 50% 50%,rgba(74,114,164,.14) 0,rgba(74,114,164,.06) 65%,transparent 100%)}
+/* Cahaya matahari matte (hangat lembut, tidak membakar detail permukaan) */
 .moon__shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:soft-light;
-  background:radial-gradient(circle 52px at var(--lx) 42%,rgba(255,255,255,.95) 0,rgba(255,255,255,.4) 45%,rgba(255,255,255,0) 100%)}
-/* Limb darkening: tepi piringan lebih gelap sehingga tampak seperti bola, bukan cakram datar */
+  background:radial-gradient(circle 68px at var(--lx) 46%,rgba(255,250,238,.42) 0,rgba(255,250,238,.16) 55%,transparent 100%)}
+/* Limb darkening terarah ke sisi terang agar efek bola 3D terasa alami */
 .moon::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle at 50% 50%,rgba(8,22,40,0) 52%,rgba(8,22,40,.5) 100%)}
+  background:radial-gradient(circle at var(--lx) 48%,rgba(8,20,36,0) 46%,rgba(8,20,36,.34) 78%,rgba(5,13,25,.70) 100%)}
 /* Sapuan fase saat dimuat: bulan baru -> fase sekarang (bayangan menyusut, lalu sisi terang melebar) */
 @keyframes mdark{from{width:100%}to{width:var(--wd)}}
 @keyframes mlit{0%,50%{width:0%}to{width:var(--wl)}}
-@keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.1)}}
+@keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.07)}}
 @media (prefers-reduced-motion:reduce){.moon,.moon__dark,.moon__lit{animation:none}}
 
 /* Faktor astronomis (di samping fase bulan) */
@@ -532,9 +529,67 @@ def staff_water_css() -> str:
     return css
 
 
+def moon_tex_css() -> str:
+    """Peta permukaan bulan nyata (SVG data URI): dataran basal maria membentuk siluet
+    Kelinci Bulan (Imbrium, Procellarum, Serenitatis, Tranquillitatis, Crisium, Foecunditatis, Nectaris)
+    serta kawah terang dataran tinggi (Tycho beserta pancaran sinarnya, Copernicus, Kepler, Aristarchus)."""
+    def uri(svg: str) -> str:
+        s = re.sub(r"\s+", " ", svg.strip())
+        s = s.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+        return f'url("data:image/svg+xml,{s}")'
+
+    maria_svg = """
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
+      <defs>
+        <filter id='b' x='-15%' y='-15%' width='130%' height='130%'>
+          <feGaussianBlur stdDeviation='1.6'/>
+        </filter>
+      </defs>
+      <g filter='url(#b)' fill='#5A5650'>
+        <path d='M28 19 Q46 14 63 20 Q56 23 44 22 Q33 22 28 19 Z' fill-opacity='.42'/>
+        <ellipse cx='37' cy='33' rx='14.5' ry='13.2' fill-opacity='.52'/>
+        <ellipse cx='26' cy='25' rx='4.5' ry='3.5' fill-opacity='.44'/>
+        <path d='M22 29 C14 36 13 50 20 62 C25 69 32 65 31 56 C29 49 27 42 29 35 Z' fill-opacity='.46'/>
+        <ellipse cx='48' cy='43' rx='6.5' ry='5.0' fill-opacity='.44'/>
+        <ellipse cx='55' cy='33' rx='9.5' ry='9.0' fill-opacity='.50'/>
+        <ellipse cx='62' cy='44' rx='10.5' ry='9.2' fill-opacity='.52'/>
+        <ellipse cx='81' cy='36' rx='4.2' ry='5.8' transform='rotate(-12 81 36)' fill-opacity='.54'/>
+        <ellipse cx='74' cy='55' rx='5.0' ry='10.8' transform='rotate(-22 74 55)' fill-opacity='.48'/>
+        <ellipse cx='64' cy='60' rx='4.4' ry='8.5' transform='rotate(-18 64 60)' fill-opacity='.46'/>
+        <ellipse cx='39' cy='65' rx='9.5' ry='6.8' fill-opacity='.38'/>
+        <ellipse cx='26' cy='66' rx='4.8' ry='4.5' fill-opacity='.42'/>
+      </g>
+    </svg>
+    """
+    craters_svg = """
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
+      <defs>
+        <radialGradient id='h'>
+          <stop offset='0%' stop-color='#FFFDF8' stop-opacity='.55'/>
+          <stop offset='45%' stop-color='#FFFDF8' stop-opacity='.18'/>
+          <stop offset='100%' stop-color='#FFFDF8' stop-opacity='0'/>
+        </radialGradient>
+      </defs>
+      <ellipse cx='50' cy='82' rx='36' ry='18' fill='url(#h)' opacity='.45'/>
+      <circle cx='43' cy='81' r='4.5' fill='url(#h)'/>
+      <g stroke='#FFFDF8' stroke-opacity='.22' stroke-width='.55' stroke-linecap='round'>
+        <line x1='43' y1='81' x2='24' y2='62'/>
+        <line x1='43' y1='81' x2='36' y2='54'/>
+        <line x1='43' y1='81' x2='55' y2='49'/>
+        <line x1='43' y1='81' x2='68' y2='65'/>
+        <line x1='43' y1='81' x2='31' y2='89'/>
+      </g>
+      <circle cx='35' cy='46' r='4.2' fill='url(#h)'/>
+      <circle cx='24' cy='43' r='2.8' fill='url(#h)'/>
+      <circle cx='21' cy='33' r='2.5' fill='url(#h)'/>
+    </svg>
+    """
+    return f".moon__tex{{background-image:{uri(maria_svg)}}}.moon__craters{{background-image:{uri(craters_svg)}}}"
+
+
 def inject_css() -> None:
     root = ":root{" + "".join(f"--{k}:{v};" for k, v in COLORS.items()) + "}"
-    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}{staff_water_css()}</style>",
+    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}{staff_water_css()}{moon_tex_css()}</style>",
                 unsafe_allow_html=True)
 
 
@@ -766,7 +821,8 @@ def moon_disc_html(info: dict) -> str:
             f'style="--wd:{wd:.1f}%;--wl:{wl:.1f}%;--g:{f:.2f};--lx:{lx}%">'
             f'<div class="moon__half" style="{sisi}:0"></div><div class="moon__dark"></div>'
             f'<div class="moon__lit"></div><div class="moon__tex"></div>'
-            f'<div class="moon__earth"></div><div class="moon__shine"></div></div>')
+            f'<div class="moon__craters"></div><div class="moon__earth"></div>'
+            f'<div class="moon__shine"></div></div>')
 
 
 def moon_widget_html(now: datetime) -> str:

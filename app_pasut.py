@@ -888,15 +888,6 @@ _MOON_RAYS = {
     "Proclus": [(150, 10, .5, .20), (172, 9, .5, .18), (195, 8, .5, .18), (215, 7, .5, .16)],
 }
 
-# Kawah gelap / cincin: (nama, bujur, lintang, jari-jari px, jenis)
-_MOON_DARK = [("Plato", -9.4, 51.6, 1.9, "dark"), ("Grimaldi", -68.5, -5.2, 2.7, "dark"),
-              ("Riccioli", -74.6, -3.3, 2.0, "dark"), ("Clavius", -14.0, -58.8, 3.4, "ring"),
-              ("Tycho-ring", -11.0, -43.4, 2.0, "ring"), ("Ptolemaeus", -1.8, -9.2, 2.2, "ring"),
-              ("Alphonsus", -3.2, -13.4, 1.6, "ring"), ("Arzachel", -1.9, -18.2, 1.5, "ring"),
-              ("Posidonius", 29.9, 31.8, 1.6, "ring"), ("Archimedes", -4.0, 29.7, 1.5, "ring"),
-              ("Eratosthenes", -11.3, 14.5, 1.0, "ring"), ("Schickard", -54.5, -44.0, 3.0, "ring")]
-
-
 def _sel_xy(lon: float, lat: float, r: float = 52.0) -> tuple[float, float]:
     """Proyeksi ortografik selenografis (bujur, lintang) -> koordinat SVG piringan (pusat r,r; utara di atas)."""
     lo, la = math.radians(lon), math.radians(lat)
@@ -943,42 +934,30 @@ def _moon_texture() -> str:
         f'<g filter="url(#bmkgMareBlur)" opacity="0.42">{maria}</g>'
     )
 
-    # Kawah gelap dan cincin kawah (foreshortening mengikuti bujur & lintang)
-    dark = ""
-    for _, lo, la, rr, kind in _MOON_DARK:
-        x, y = _sel_xy(lo, la)
-        rx = max(0.45, rr * math.cos(math.radians(lo)))
-        ry = max(0.45, rr * math.cos(math.radians(la)))
-        if kind == "dark":
-            dark += f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="#3F3F44" opacity="0.30"/>'
-        else:
-            dark += (f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="none" '
-                     f'stroke="#4A463F" stroke-width="0.55" opacity="0.26"/>')
-    out += f'<g filter="url(#bmkgCraterSoft)">{dark}</g>'
-
-    # Kawah kecil acak (butiran dataran tinggi), deterministik supaya tampilan stabil antar refresh
+    # Bercak lembut dataran tinggi (bukan kawah bertepi tegas): di mata telanjang kawah kecil tidak terlihat,
+    # yang tampak hanya variasi kecerahan samar. Deterministik agar stabil antar refresh.
     rnd = random.Random(20260)
-    small = ""
-    for _ in range(110):
-        lo, la = rnd.uniform(-82, 82), rnd.uniform(-78, 78)
+    soft = ""
+    for _ in range(46):
+        lo, la = rnd.uniform(-80, 80), rnd.uniform(-76, 76)
         x, y = _sel_xy(lo, la)
-        rr = rnd.uniform(0.45, 1.5)
-        rx = max(0.3, rr * math.cos(math.radians(lo)))
-        ry = max(0.3, rr * math.cos(math.radians(la)))
-        op = rnd.uniform(0.07, 0.16) * (1.35 if la < -12 else 1.0)
-        small += (f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" '
-                  f'fill="#4B4741" opacity="{op:.3f}"/>')
-    out += f'<g filter="url(#bmkgCraterSoft)">{small}</g>'
+        rr = rnd.uniform(1.2, 3.4)
+        rx = max(0.6, rr * math.cos(math.radians(lo)))
+        ry = max(0.6, rr * math.cos(math.radians(la)))
+        op = rnd.uniform(0.04, 0.10) * (1.4 if la < -12 else 1.0)
+        soft += (f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" '
+                 f'fill="#4B4741" opacity="{op:.3f}"/>')
+    out += f'<g filter="url(#bmkgSoftBlur)">{soft}</g>'
 
     # Sinar kawah (Tycho paling panjang) lalu titik terang kawah di atasnya
     pos = {n: _sel_xy(lo, la) for n, lo, la, *_ in _MOON_BRIGHT}
-    for name, rays in _MOON_RAYS.items():
-        cx, cy = pos[name]
-        out += _ray_lines(cx, cy, rays)
+    rays_svg = "".join(_ray_lines(*pos[name], rays) for name, rays in _MOON_RAYS.items())
+    spots = ""
     for name, lo, la, halo, core, bright in _MOON_BRIGHT:
         x, y = pos[name]
-        out += (f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{halo}" fill="url(#bmkgRayGlow)" opacity="{bright:.2f}"/>'
-                f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{core}" fill="#FFFDF8" opacity="{0.45 + 0.5 * bright:.2f}"/>')
+        spots += (f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{halo * 1.15:.2f}" fill="url(#bmkgRayGlow)" opacity="{bright:.2f}"/>'
+                  f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{core:.2f}" fill="#FFFDF8" opacity="{0.30 + 0.35 * bright:.2f}"/>')
+    out += f'<g filter="url(#bmkgCraterSoft)">{rays_svg}{spots}</g>'
     return out
 
 
@@ -1017,7 +996,8 @@ def moon_disc_html(info: dict) -> str:
             f'<g mask="url(#bmkgMoonPhaseMask)">'
             f'<circle cx="52" cy="52" r="52" fill="url(#bmkgRegolith)"/>'
             f'<g transform="translate({lib_x:.1f} {lib_y:.1f}) rotate({rot_tex:.1f} 52 52)">{tex}</g>'
-            f'<rect x="0" y="0" width="104" height="104" fill="#000" filter="url(#bmkgGrain)" opacity="0.28"/>'
+            f'<rect x="0" y="0" width="104" height="104" fill="#000" filter="url(#bmkgMottle)" opacity="0.14"/>'
+            f'<rect x="0" y="0" width="104" height="104" fill="#000" filter="url(#bmkgGrain)" opacity="0.22"/>'
             f'<g transform="rotate({rot_lit:.1f} 52 52)">'
             f'<circle cx="52" cy="52" r="52" fill="url(#bmkgTermShade)"/></g>'
             f'<circle cx="52" cy="52" r="52" fill="url(#bmkgLimb)"/>'
@@ -1047,10 +1027,20 @@ def moon_disc_html(info: dict) -> str:
         f'<feGaussianBlur stdDeviation="1.6"/>'
         f'</filter>'
         f'<filter id="bmkgMareBlur" x="-15%" y="-15%" width="130%" height="130%">'
-        f'<feGaussianBlur stdDeviation="1.3"/>'
+        f'<feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="3" seed="5" result="t"/>'
+        f'<feDisplacementMap in="SourceGraphic" in2="t" scale="6" xChannelSelector="R" yChannelSelector="G" result="d"/>'
+        f'<feGaussianBlur in="d" stdDeviation="1.4"/>'
         f'</filter>'
         f'<filter id="bmkgCraterSoft" x="-10%" y="-10%" width="120%" height="120%">'
-        f'<feGaussianBlur stdDeviation="0.32"/>'
+        f'<feGaussianBlur stdDeviation="0.55"/>'
+        f'</filter>'
+        f'<filter id="bmkgSoftBlur" x="-20%" y="-20%" width="140%" height="140%">'
+        f'<feGaussianBlur stdDeviation="1.3"/>'
+        f'</filter>'
+        f'<filter id="bmkgMottle" x="0" y="0" width="100%" height="100%">'
+        f'<feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="11" result="n"/>'
+        f'<feColorMatrix in="n" type="matrix" '
+        f'values="0 0 0 0 0.35  0 0 0 0 0.32  0 0 0 0 0.28  0 0 0 1.4 -0.50"/>'
         f'</filter>'
         f'<filter id="bmkgGrain" x="0" y="0" width="100%" height="100%">'
         f'<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>'

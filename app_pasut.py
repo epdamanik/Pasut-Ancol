@@ -846,24 +846,31 @@ def _lit_phase_path(f: float, r: float = 52.0) -> str:
 # (nama, [(bujur, lintang), ...] searah keliling, warna basal)
 _MOON_MARIA: list[tuple[str, list[tuple[float, float]], str]] = [
     ("Procellarum", [(-27, 21), (-34, 29), (-43, 38), (-54, 44), (-62, 40), (-68, 29), (-72, 16), (-71, 2),
-                     (-64, -8), (-53, -13), (-43, -7), (-36, 0), (-29, 6), (-24, 13)], "#5E5852"),
+                     (-64, -8), (-53, -13), (-43, -7), (-36, 0), (-29, 6), (-24, 13)], "#8F7C62"),
     ("Imbrium", [(-34, 37), (-30, 45), (-20, 48), (-8, 46), (0, 41), (6, 34), (3, 28), (-5, 24),
-                 (-15, 22), (-25, 24), (-32, 30)], "#56565A"),
+                 (-15, 22), (-25, 24), (-32, 30)], "#7E7466"),
     ("Frigoris", [(-36, 57), (-22, 61), (-2, 62), (18, 60), (34, 57), (30, 52), (14, 55), (-2, 56),
-                  (-20, 55), (-33, 52)], "#6A665F"),
+                  (-20, 55), (-33, 52)], "#9A8B72"),
     ("Serenitatis", [(8, 33), (14, 38), (22, 36), (28, 31), (30, 25), (26, 19), (18, 17), (10, 20),
-                     (6, 26)], "#4C515A"),
+                     (6, 26)], "#6677A0"),
     ("Tranquillitatis", [(19, 13), (26, 19), (36, 20), (44, 16), (48, 8), (42, 1), (34, -3), (26, -1),
-                         (20, 5)], "#484E58"),
-    ("Vaporum", [(-2, 16), (5, 17), (9, 12), (5, 7), (-2, 9)], "#5C5C5E"),
-    ("Medii", [(-6, 4), (3, 4), (4, -3), (-5, -3)], "#625F5C"),
-    ("Aestuum", [(-14, 13), (-6, 13), (-5, 7), (-13, 6)], "#636058"),
-    ("Cognitum", [(-31, -7), (-23, -4), (-15, -4), (-16, -11), (-25, -14), (-31, -12)], "#5F5B55"),
-    ("Nubium", [(-26, -18), (-18, -13), (-8, -15), (-4, -22), (-8, -28), (-18, -29), (-26, -24)], "#5D5954"),
-    ("Humorum", [(-47, -20), (-40, -20), (-35, -24), (-37, -29), (-43, -30), (-48, -25)], "#55524F"),
-    ("Nectaris", [(30, -12), (35, -12), (38, -16), (35, -20), (30, -19), (28, -15)], "#5B5A5B"),
-    ("Fecunditatis", [(44, -2), (50, 0), (56, -3), (59, -10), (55, -17), (47, -18), (42, -10)], "#5A5A5C"),
-    ("Crisium", [(52, 19), (56, 25), (62, 25), (67, 20), (66, 13), (60, 10), (54, 13)], "#45474D"),
+                         (20, 5)], "#5F7098"),
+    ("Vaporum", [(-2, 16), (5, 17), (9, 12), (5, 7), (-2, 9)], "#85806F"),
+    ("Medii", [(-6, 4), (3, 4), (4, -3), (-5, -3)], "#8A8070"),
+    ("Aestuum", [(-14, 13), (-6, 13), (-5, 7), (-13, 6)], "#8F8068"),
+    ("Cognitum", [(-31, -7), (-23, -4), (-15, -4), (-16, -11), (-25, -14), (-31, -12)], "#8A7A64"),
+    ("Nubium", [(-26, -18), (-18, -13), (-8, -15), (-4, -22), (-8, -28), (-18, -29), (-26, -24)], "#857868"),
+    ("Humorum", [(-47, -20), (-40, -20), (-35, -24), (-37, -29), (-43, -30), (-48, -25)], "#7C7064"),
+    ("Nectaris", [(30, -12), (35, -12), (38, -16), (35, -20), (30, -19), (28, -15)], "#7A8296"),
+    ("Fecunditatis", [(44, -2), (50, 0), (56, -3), (59, -10), (55, -17), (47, -18), (42, -10)], "#7A7F90"),
+    ("Crisium", [(52, 19), (56, 25), (62, 25), (67, 20), (66, 13), (60, 10), (54, 13)], "#606E92"),
+]
+
+_MOON_MARIA += [
+    ("Jembatan-Barat", [(-52, -8), (-40, -3), (-30, -5), (-30, -15), (-40, -18), (-52, -14)], "#8A7A64"),
+    ("Jembatan-Imbrium", [(-27, 22), (-14, 25), (-5, 20), (-5, 10), (-16, 7), (-27, 12)], "#857868"),
+    ("Jembatan-Nubium", [(-30, -8), (-18, -10), (-12, -18), (-16, -26), (-28, -22)], "#857868"),
+    ("Jembatan-Timur", [(3, 26), (12, 24), (17, 16), (13, 9), (4, 11), (1, 19)], "#74799A"),
 ]
 
 # Kawah terang: (nama, bujur, lintang, jari-jari halo px, jari-jari inti px, kecerahan 0..1)
@@ -906,6 +913,22 @@ def _smooth_closed(pts: list[tuple[float, float]]) -> str:
     return d + " Z"
 
 
+def _scaled(pts: list[tuple[float, float]], k: float) -> list[tuple[float, float]]:
+    """Perbesar poligon (bujur, lintang) sebesar k terhadap titik beratnya."""
+    cx = sum(p[0] for p in pts) / len(pts)
+    cy = sum(p[1] for p in pts) / len(pts)
+    return [(cx + (lo - cx) * k, cy + (la - cy) * k) for lo, la in pts]
+
+
+def _wash_svg() -> str:
+    """Rona tan samar di separuh barat bulan (di bawah maria): membuat transisi maria-dataran tinggi
+    menyatu, seperti nada merata pada foto, bukan pulau-pulau terpisah."""
+    pts = [(-82, -30), (-70, -5), (-72, 25), (-62, 48), (-40, 58), (-12, 50), (-6, 30), (-8, 5),
+           (-14, -20), (-34, -38), (-60, -42)]
+    d = _smooth_closed([_sel_xy(lo, la) for lo, la in pts])
+    return f'<path d="{d}" fill="#A8977F" opacity="0.30" filter="url(#bmkgWash)"/>'
+
+
 def _ray_lines(cx: float, cy: float, rays: list[tuple[float, float, float, float]]) -> str:
     """Sinar kawah: tiap sinar dipecah 3 ruas dengan kepekatan menurun agar memudar ke ujung."""
     out = ""
@@ -926,12 +949,12 @@ def _moon_texture() -> str:
     """Lapisan permukaan bulan (utara di atas), dibangun sekali lalu di-cache."""
     # Dataran basal (maria): satu grup dengan opasitas tunggal agar area tumpang tindih tidak menggelap dua kali
     maria = "".join(
-        f'<path d="{_smooth_closed([_sel_xy(lo, la) for lo, la in pts])}" fill="{col}"/>'
+        f'<path d="{_smooth_closed([_sel_xy(lo, la) for lo, la in _scaled(pts, 1.2)])}" fill="{col}"/>'
         for _, pts, col in _MOON_MARIA
     )
     out = (
         '<ellipse cx="52" cy="86" rx="40" ry="20" fill="url(#bmkgHighland)"/>'
-        f'<g filter="url(#bmkgMareBlur)" opacity="0.42">{maria}</g>'
+        f'{_wash_svg()}<g filter="url(#bmkgMareBlur)" opacity="0.52">{maria}</g>'
     )
 
     # Bercak lembut dataran tinggi (bukan kawah bertepi tegas): di mata telanjang kawah kecil tidak terlihat,
@@ -948,6 +971,24 @@ def _moon_texture() -> str:
         soft += (f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" '
                  f'fill="#4B4741" opacity="{op:.3f}"/>')
     out += f'<g filter="url(#bmkgSoftBlur)">{soft}</g>'
+
+    # Butiran sangat halus: bintik terang (tepi kawah) dan bintik gelap, lebih padat di maria barat & selatan
+    bright_sp, dark_sp = "", ""
+    for i in range(210):
+        lo, la = rnd.uniform(-84, 70), rnd.uniform(-76, 70)
+        if rnd.random() < 0.35:                      # sebagian dikonsentrasikan di barat (Procellarum)
+            lo, la = rnd.uniform(-75, -20), rnd.uniform(-35, 45)
+        x, y = _sel_xy(lo, la)
+        rr = rnd.uniform(0.35, 0.85)
+        rx = max(0.25, rr * math.cos(math.radians(lo)))
+        ry = max(0.25, rr * math.cos(math.radians(la)))
+        if i % 3:
+            bright_sp += (f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="#FFFDF8" '
+                          f'opacity="{rnd.uniform(0.30, 0.65):.2f}"/>')
+        else:
+            dark_sp += (f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="#4A4038" '
+                        f'opacity="{rnd.uniform(0.12, 0.26):.2f}"/>')
+    out += f'<g filter="url(#bmkgSpeck)">{dark_sp}{bright_sp}</g>'
 
     # Sinar kawah (Tycho paling panjang) lalu titik terang kawah di atasnya
     pos = {n: _sel_xy(lo, la) for n, lo, la, *_ in _MOON_BRIGHT}
@@ -985,10 +1026,10 @@ def moon_disc_html(info: dict) -> str:
         glow_op = min(0.95, ((f - 0.015) / 0.985) ** 0.85 * 0.95)
         glow_layer = (
             f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op:.3f}">'
-            f'<path d="{lit_path}" fill="#FFF4E0"/></g>'
+            f'<path d="{lit_path}" fill="#FFE8D2"/></g>'
         )
 
-    shade = 0.28 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
+    shade = 0.18 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
     earth_op = 0.05 + 0.20 * (1.0 - f) ** 2      # keterlihatan tekstur sisi gelap (earthshine)
 
     if lit_path:
@@ -996,7 +1037,7 @@ def moon_disc_html(info: dict) -> str:
             f'<g mask="url(#bmkgMoonPhaseMask)">'
             f'<circle cx="52" cy="52" r="52" fill="url(#bmkgRegolith)"/>'
             f'<g transform="translate({lib_x:.1f} {lib_y:.1f}) rotate({rot_tex:.1f} 52 52)">{tex}</g>'
-            f'<rect x="0" y="0" width="104" height="104" fill="#000" filter="url(#bmkgMottle)" opacity="0.14"/>'
+            f'<rect x="0" y="0" width="104" height="104" fill="#000" filter="url(#bmkgMottle)" opacity="0.30"/>'
             f'<rect x="0" y="0" width="104" height="104" fill="#000" filter="url(#bmkgGrain)" opacity="0.22"/>'
             f'<g transform="rotate({rot_lit:.1f} 52 52)">'
             f'<circle cx="52" cy="52" r="52" fill="url(#bmkgTermShade)"/></g>'
@@ -1029,10 +1070,16 @@ def moon_disc_html(info: dict) -> str:
         f'<filter id="bmkgMareBlur" x="-15%" y="-15%" width="130%" height="130%">'
         f'<feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="3" seed="5" result="t"/>'
         f'<feDisplacementMap in="SourceGraphic" in2="t" scale="6" xChannelSelector="R" yChannelSelector="G" result="d"/>'
-        f'<feGaussianBlur in="d" stdDeviation="1.4"/>'
+        f'<feGaussianBlur in="d" stdDeviation="2.0"/>'
         f'</filter>'
         f'<filter id="bmkgCraterSoft" x="-10%" y="-10%" width="120%" height="120%">'
         f'<feGaussianBlur stdDeviation="0.55"/>'
+        f'</filter>'
+        f'<filter id="bmkgSpeck" x="-5%" y="-5%" width="110%" height="110%">'
+        f'<feGaussianBlur stdDeviation="0.28"/>'
+        f'</filter>'
+        f'<filter id="bmkgWash" x="-30%" y="-30%" width="160%" height="160%">'
+        f'<feGaussianBlur stdDeviation="5"/>'
         f'</filter>'
         f'<filter id="bmkgSoftBlur" x="-20%" y="-20%" width="140%" height="140%">'
         f'<feGaussianBlur stdDeviation="1.3"/>'
@@ -1040,7 +1087,7 @@ def moon_disc_html(info: dict) -> str:
         f'<filter id="bmkgMottle" x="0" y="0" width="100%" height="100%">'
         f'<feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="11" result="n"/>'
         f'<feColorMatrix in="n" type="matrix" '
-        f'values="0 0 0 0 0.35  0 0 0 0 0.32  0 0 0 0 0.28  0 0 0 1.4 -0.50"/>'
+        f'values="0 0 0 0 0.55  0 0 0 0 0.45  0 0 0 0 0.35  0 0 0 1.4 -0.50"/>'
         f'</filter>'
         f'<filter id="bmkgGrain" x="0" y="0" width="100%" height="100%">'
         f'<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>'
@@ -1058,10 +1105,10 @@ def moon_disc_html(info: dict) -> str:
         f'<stop offset="100%" stop-color="#0B1524"/>'
         f'</radialGradient>'
         f'<radialGradient id="bmkgRegolith" cx="50%" cy="50%" r="50%">'
-        f'<stop offset="0%" stop-color="#FBF7EE"/>'
-        f'<stop offset="60%" stop-color="#F2ECDF"/>'
-        f'<stop offset="88%" stop-color="#E3DBCA"/>'
-        f'<stop offset="100%" stop-color="#D2C9B5"/>'
+        f'<stop offset="0%" stop-color="#FFFBF5"/>'
+        f'<stop offset="60%" stop-color="#FBF3E7"/>'
+        f'<stop offset="88%" stop-color="#F0E4D3"/>'
+        f'<stop offset="100%" stop-color="#E0D0BB"/>'
         f'</radialGradient>'
         f'<linearGradient id="bmkgTermShade" x1="0" y1="0" x2="1" y2="0">'
         f'<stop offset="0" stop-color="#0B0E14" stop-opacity="{shade:.3f}"/>'
@@ -1069,8 +1116,8 @@ def moon_disc_html(info: dict) -> str:
         f'<stop offset="1" stop-color="#0B0E14" stop-opacity="0"/>'
         f'</linearGradient>'
         f'<radialGradient id="bmkgLimb" cx="50%" cy="50%" r="50%">'
-        f'<stop offset="78%" stop-color="#0A1220" stop-opacity="0"/>'
-        f'<stop offset="100%" stop-color="#0A1220" stop-opacity="0.07"/>'
+        f'<stop offset="86%" stop-color="#E8A27F" stop-opacity="0"/>'
+        f'<stop offset="100%" stop-color="#E8A27F" stop-opacity="0.28"/>'
         f'</radialGradient>'
         f'<radialGradient id="bmkgRayGlow">'
         f'<stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.55"/>'

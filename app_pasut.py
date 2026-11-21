@@ -1008,9 +1008,9 @@ def moon_disc_html(info: dict) -> str:
       mengikuti sudut paralaktik langit stasiun dan digeser sesuai librasi.
     - Butiran halus (noise) agar tidak tampak seperti gambar vektor yang mulus.
     - Terminator lembut; sisi dekat terminator meredup (matahari rendah), purnama datar tanpa bayangan.
-    - Bagian gelap tampak samar oleh cahaya bumi (earthshine), semi-transparan dengan tepi memudar,
-      sehingga menyatu dengan halo dan tidak membentuk garis tegas.
-    - Halo bulat (bukan mengikuti bentuk fase); saat bulan baru = 0 cahaya."""
+    - Bagian gelap tampak samar oleh cahaya bumi (earthshine): hampir transparan saat cembung dan
+      memudar total di tepi, sehingga tidak membentuk siluet lingkaran.
+    - Halo tipis dan bulat (bukan mengikuti bentuk fase); saat bulan baru = 0 cahaya."""
     f = max(0.0, min(1.0, float(info["illum"])))
     rot_lit = info["rot_lit"]
     rot_tex = info["rot_tex"]
@@ -1025,17 +1025,17 @@ def moon_disc_html(info: dict) -> str:
         glow_layer = ""
     else:
         glow_op = min(0.95, ((f - 0.015) / 0.985) ** 0.85 * 0.95)
-        halo_op = glow_op * 0.6 * f              # halo BULAT: makin terang makin pekat
+        halo_op = glow_op * 0.20 * f             # halo BULAT tipis (naikkan 0.20 -> 0.30 bila kurang terasa)
         glow_layer = (
             f'<g filter="url(#bmkgMoonGlow)">'
             f'<circle cx="52" cy="52" r="50" fill="#FFE8D2" opacity="{halo_op:.3f}"/></g>'
-            f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op * 0.7:.3f}">'
+            f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op * 0.30:.3f}">'
             f'<path d="{lit_path}" fill="#FFE8D2"/></g>'
         )
 
     shade = 0.18 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
     earth_op = 0.05 + 0.20 * (1.0 - f) ** 2      # keterlihatan tekstur sisi gelap (earthshine)
-    dark_op = 0.30 + 0.55 * (1.0 - f) ** 0.5     # kepekatan cakram sisi gelap (88% ≈ 0.49, bulan baru ≈ 0.85)
+    dark_op = 0.10 + 0.60 * (1.0 - f) ** 1.5     # cakram sisi gelap: 88% ≈ 0.13, bulan baru ≈ 0.70
 
     if lit_path:
         lit_layer = (
@@ -1106,8 +1106,8 @@ def moon_disc_html(info: dict) -> str:
         f'</g></mask>'
         f'<radialGradient id="bmkgDarkFade" cx="50%" cy="50%" r="50%">'
         f'<stop offset="0%" stop-color="#fff"/>'
-        f'<stop offset="78%" stop-color="#fff"/>'
-        f'<stop offset="100%" stop-color="#3a3a3a"/>'
+        f'<stop offset="55%" stop-color="#fff"/>'
+        f'<stop offset="100%" stop-color="#000"/>'
         f'</radialGradient>'
         f'<mask id="bmkgDarkMask" maskUnits="userSpaceOnUse" x="0" y="0" width="104" height="104">'
         f'<circle cx="52" cy="52" r="52" fill="url(#bmkgDarkFade)"/></mask>'

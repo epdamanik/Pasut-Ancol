@@ -1008,8 +1008,9 @@ def moon_disc_html(info: dict) -> str:
       mengikuti sudut paralaktik langit stasiun dan digeser sesuai librasi.
     - Butiran halus (noise) agar tidak tampak seperti gambar vektor yang mulus.
     - Terminator lembut; sisi dekat terminator meredup (matahari rendah), purnama datar tanpa bayangan.
-    - Tanpa lingkaran tepi sisi gelap: bagian yang tertutup menyatu alami dengan latar panel, dan
-      pendar cahaya (glow) hanya memancar dari bagian yang tersinari."""
+    - Bagian gelap tampak samar oleh cahaya bumi (earthshine), semi-transparan dengan tepi memudar,
+      sehingga menyatu dengan halo dan tidak membentuk garis tegas.
+    - Halo bulat (bukan mengikuti bentuk fase); saat bulan baru = 0 cahaya."""
     f = max(0.0, min(1.0, float(info["illum"])))
     rot_lit = info["rot_lit"]
     rot_tex = info["rot_tex"]
@@ -1018,25 +1019,23 @@ def moon_disc_html(info: dict) -> str:
     lit_path = _lit_phase_path(f, 52.0)
     tex = _moon_texture()
 
-    # Posisi garis terminator pada sumbu-x lokal (x=104 sisi terang, x=0 sisi gelap)
-    x_term = 104.0 * (1.0 - f)
-    g_x1 = max(-44.0, x_term - 14.0)
-    g_x2 = min(148.0, x_term + 18.0)
-
-    # Cahaya hanya keluar dari bagian bulan yang bersinar; saat tertutup (f <= 1.5%), nol cahaya
+    # Cahaya hanya keluar dari bulan yang bersinar; saat tertutup (f <= 1.5%), nol cahaya
     if f <= 0.015 or not lit_path:
         glow_op = 0.0
         glow_layer = ""
     else:
         glow_op = min(0.95, ((f - 0.015) / 0.985) ** 0.85 * 0.95)
-        glow_mask_attr = ' mask="url(#bmkgGlowMask)"' if f < 0.96 else ""
+        halo_op = glow_op * 0.6 * f              # halo BULAT: makin terang makin pekat
         glow_layer = (
-            f'<g transform="rotate({rot_lit:.1f} 52 52)" opacity="{glow_op:.3f}">'
-            f'<g{glow_mask_attr}><g filter="url(#bmkgMoonGlow)">'
-            f'<path d="{lit_path}" fill="#FFE8D2"/></g></g></g>'
+            f'<g filter="url(#bmkgMoonGlow)">'
+            f'<circle cx="52" cy="52" r="50" fill="#FFE8D2" opacity="{halo_op:.3f}"/></g>'
+            f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op * 0.7:.3f}">'
+            f'<path d="{lit_path}" fill="#FFE8D2"/></g>'
         )
 
     shade = 0.18 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
+    earth_op = 0.05 + 0.20 * (1.0 - f) ** 2      # keterlihatan tekstur sisi gelap (earthshine)
+    dark_op = 0.30 + 0.55 * (1.0 - f) ** 0.5     # kepekatan cakram sisi gelap (88% ≈ 0.49, bulan baru ≈ 0.85)
 
     if lit_path:
         lit_layer = (
@@ -1100,18 +1099,23 @@ def moon_disc_html(info: dict) -> str:
         f'<feColorMatrix in="n" type="matrix" '
         f'values="0 0 0 0 0.20  0 0 0 0 0.19  0 0 0 0 0.18  0 0 0 1.6 -0.62"/>'
         f'</filter>'
-        f'<mask id="bmkgGlowMask" maskUnits="userSpaceOnUse" x="-44" y="-44" width="192" height="192">'
-        f'<rect x="-44" y="-44" width="192" height="192" fill="url(#bmkgGlowGrad)"/>'
-        f'</mask>'
-        f'<linearGradient id="bmkgGlowGrad" gradientUnits="userSpaceOnUse" x1="{g_x1:.1f}" y1="0" x2="{g_x2:.1f}" y2="0">'
-        f'<stop offset="0%" stop-color="#000"/>'
-        f'<stop offset="100%" stop-color="#fff"/>'
-        f'</linearGradient>'
         f'<mask id="bmkgMoonPhaseMask" maskUnits="userSpaceOnUse" x="0" y="0" width="104" height="104">'
         f'<rect x="0" y="0" width="104" height="104" fill="#000"/>'
         f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgTermBlur)">'
         f'<path d="{lit_path}" fill="#fff"/>'
         f'</g></mask>'
+        f'<radialGradient id="bmkgDarkFade" cx="50%" cy="50%" r="50%">'
+        f'<stop offset="0%" stop-color="#fff"/>'
+        f'<stop offset="78%" stop-color="#fff"/>'
+        f'<stop offset="100%" stop-color="#3a3a3a"/>'
+        f'</radialGradient>'
+        f'<mask id="bmkgDarkMask" maskUnits="userSpaceOnUse" x="0" y="0" width="104" height="104">'
+        f'<circle cx="52" cy="52" r="52" fill="url(#bmkgDarkFade)"/></mask>'
+        f'<radialGradient id="bmkgEarthshine" cx="50%" cy="50%" r="50%">'
+        f'<stop offset="0%" stop-color="#22354D"/>'
+        f'<stop offset="72%" stop-color="#142238"/>'
+        f'<stop offset="100%" stop-color="#0B1524"/>'
+        f'</radialGradient>'
         f'<radialGradient id="bmkgRegolith" cx="50%" cy="50%" r="50%">'
         f'<stop offset="0%" stop-color="#FFFBF5"/>'
         f'<stop offset="60%" stop-color="#FBF3E7"/>'
@@ -1139,12 +1143,15 @@ def moon_disc_html(info: dict) -> str:
         f'</defs>'
         f'{glow_layer}'
         f'<g clip-path="url(#bmkgMoonDisc)">'
+        f'<circle cx="52" cy="52" r="52" fill="url(#bmkgEarthshine)" '
+        f'opacity="{dark_op:.3f}" mask="url(#bmkgDarkMask)"/>'
+        f'<g transform="translate({lib_x:.1f} {lib_y:.1f}) rotate({rot_tex:.1f} 52 52)" '
+        f'opacity="{earth_op:.3f}">{tex}</g>'
         f'{lit_layer}'
         f'</g></svg>'
     )
     return f'<div class="{wrap_cls}" role="img" aria-label="{label}" title="{label}">{svg}</div>'
-
-
+         
 def moon_widget_html(now: datetime, stn: Optional[Station] = None) -> str:
     mi = moon_info(now, stn)
     chip = {"spring": "background:rgba(251,191,36,.16);color:#FCD34D",

@@ -940,7 +940,7 @@ def _moon_texture() -> str:
     )
     out = (
         '<ellipse cx="52" cy="86" rx="40" ry="20" fill="url(#bmkgHighland)"/>'
-        f'<g filter="url(#bmkgMareBlur)" opacity="0.66">{maria}</g>'
+        f'<g filter="url(#bmkgMareBlur)" opacity="0.42">{maria}</g>'
     )
 
     # Kawah gelap dan cincin kawah (foreshortening mengikuti bujur & lintang)
@@ -950,10 +950,10 @@ def _moon_texture() -> str:
         rx = max(0.45, rr * math.cos(math.radians(lo)))
         ry = max(0.45, rr * math.cos(math.radians(la)))
         if kind == "dark":
-            dark += f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="#3F3F44" opacity="0.62"/>'
+            dark += f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="#3F3F44" opacity="0.30"/>'
         else:
             dark += (f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="none" '
-                     f'stroke="#4A463F" stroke-width="0.55" opacity="0.42"/>')
+                     f'stroke="#4A463F" stroke-width="0.55" opacity="0.26"/>')
     out += f'<g filter="url(#bmkgCraterSoft)">{dark}</g>'
 
     # Kawah kecil acak (butiran dataran tinggi), deterministik supaya tampilan stabil antar refresh
@@ -965,7 +965,7 @@ def _moon_texture() -> str:
         rr = rnd.uniform(0.45, 1.5)
         rx = max(0.3, rr * math.cos(math.radians(lo)))
         ry = max(0.3, rr * math.cos(math.radians(la)))
-        op = rnd.uniform(0.10, 0.22) * (1.35 if la < -12 else 1.0)
+        op = rnd.uniform(0.07, 0.16) * (1.35 if la < -12 else 1.0)
         small += (f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" '
                   f'fill="#4B4741" opacity="{op:.3f}"/>')
     out += f'<g filter="url(#bmkgCraterSoft)">{small}</g>'
@@ -1003,13 +1003,13 @@ def moon_disc_html(info: dict) -> str:
         glow_op = 0.0
         glow_layer = ""
     else:
-        glow_op = min(0.85, ((f - 0.015) / 0.985) ** 0.85 * 0.80)
+        glow_op = min(0.95, ((f - 0.015) / 0.985) ** 0.85 * 0.95)
         glow_layer = (
             f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op:.3f}">'
-            f'<path d="{lit_path}" fill="#F3EFE6"/></g>'
+            f'<path d="{lit_path}" fill="#FFF4E0"/></g>'
         )
 
-    shade = 0.55 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
+    shade = 0.28 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
     earth_op = 0.05 + 0.20 * (1.0 - f) ** 2      # keterlihatan tekstur sisi gelap (earthshine)
 
     if lit_path:
@@ -1017,7 +1017,7 @@ def moon_disc_html(info: dict) -> str:
             f'<g mask="url(#bmkgMoonPhaseMask)">'
             f'<circle cx="52" cy="52" r="52" fill="url(#bmkgRegolith)"/>'
             f'<g transform="translate({lib_x:.1f} {lib_y:.1f}) rotate({rot_tex:.1f} 52 52)">{tex}</g>'
-            f'<rect x="0" y="0" width="104" height="104" fill="#000" filter="url(#bmkgGrain)" opacity="0.40"/>'
+            f'<rect x="0" y="0" width="104" height="104" fill="#000" filter="url(#bmkgGrain)" opacity="0.28"/>'
             f'<g transform="rotate({rot_lit:.1f} 52 52)">'
             f'<circle cx="52" cy="52" r="52" fill="url(#bmkgTermShade)"/></g>'
             f'<circle cx="52" cy="52" r="52" fill="url(#bmkgLimb)"/>'
@@ -1047,7 +1047,7 @@ def moon_disc_html(info: dict) -> str:
         f'<feGaussianBlur stdDeviation="1.6"/>'
         f'</filter>'
         f'<filter id="bmkgMareBlur" x="-15%" y="-15%" width="130%" height="130%">'
-        f'<feGaussianBlur stdDeviation="0.85"/>'
+        f'<feGaussianBlur stdDeviation="1.3"/>'
         f'</filter>'
         f'<filter id="bmkgCraterSoft" x="-10%" y="-10%" width="120%" height="120%">'
         f'<feGaussianBlur stdDeviation="0.32"/>'
@@ -1068,10 +1068,10 @@ def moon_disc_html(info: dict) -> str:
         f'<stop offset="100%" stop-color="#0B1524"/>'
         f'</radialGradient>'
         f'<radialGradient id="bmkgRegolith" cx="50%" cy="50%" r="50%">'
-        f'<stop offset="0%" stop-color="#E9E7E1"/>'
-        f'<stop offset="60%" stop-color="#DAD7CF"/>'
-        f'<stop offset="88%" stop-color="#C9C5BB"/>'
-        f'<stop offset="100%" stop-color="#B8B4AA"/>'
+        f'<stop offset="0%" stop-color="#FBF7EE"/>'
+        f'<stop offset="60%" stop-color="#F2ECDF"/>'
+        f'<stop offset="88%" stop-color="#E3DBCA"/>'
+        f'<stop offset="100%" stop-color="#D2C9B5"/>'
         f'</radialGradient>'
         f'<linearGradient id="bmkgTermShade" x1="0" y1="0" x2="1" y2="0">'
         f'<stop offset="0" stop-color="#0B0E14" stop-opacity="{shade:.3f}"/>'
@@ -1080,7 +1080,7 @@ def moon_disc_html(info: dict) -> str:
         f'</linearGradient>'
         f'<radialGradient id="bmkgLimb" cx="50%" cy="50%" r="50%">'
         f'<stop offset="78%" stop-color="#0A1220" stop-opacity="0"/>'
-        f'<stop offset="100%" stop-color="#0A1220" stop-opacity="0.20"/>'
+        f'<stop offset="100%" stop-color="#0A1220" stop-opacity="0.07"/>'
         f'</radialGradient>'
         f'<radialGradient id="bmkgRayGlow">'
         f'<stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.55"/>'

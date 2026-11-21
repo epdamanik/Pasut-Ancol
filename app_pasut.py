@@ -1025,7 +1025,7 @@ def moon_disc_html(info: dict) -> str:
         glow_layer = ""
     else:
         glow_op = min(0.95, ((f - 0.015) / 0.985) ** 0.85 * 0.95)
-        halo_op = glow_op * 0.05 * f             # halo BULAT tipis (naikkan 0.20 -> 0.30 bila kurang terasa)
+        halo_op = glow_op * 0.075 * f             # halo BULAT tipis (naikkan 0.20 -> 0.30 bila kurang terasa)
         glow_layer = (
             f'<g filter="url(#bmkgMoonGlow)">'
             f'<circle cx="52" cy="52" r="50" fill="#FFE8D2" opacity="{halo_op:.3f}"/></g>'
@@ -1035,7 +1035,7 @@ def moon_disc_html(info: dict) -> str:
 
     shade = 0.18 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
     earth_op = 0.05 + 0.20 * (1.0 - f) ** 2      # keterlihatan tekstur sisi gelap (earthshine)
-    dark_op = 0.10 + 0.60 * (1.0 - f) ** 1.5     # cakram sisi gelap: 88% ≈ 0.13, bulan baru ≈ 0.70
+    dark_op = 0.030 + 0.60 * (1.0 - f) ** 1.5     # cakram sisi gelap: 88% ≈ 0.13, bulan baru ≈ 0.70
 
     if lit_path:
         lit_layer = (

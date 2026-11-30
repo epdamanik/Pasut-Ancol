@@ -37,12 +37,7 @@ QC_FIELD = "water_sea_level_QC"
 
 STATION_ID = os.getenv("MMS_STATION_ID", "")
 STATION_LABEL = "PATIMBAN"
-print("Login HTTP status:", response.status_code)
-print("Content-Type:", response.headers.get("Content-Type"))
-print("Server:", response.headers.get("Server"))
-print("CF-Ray:", response.headers.get("CF-Ray"))
-print("CF-Mitigated:", response.headers.get("cf-mitigated"))
-print("Body awal:", repr(response.text[:500]))
+
 VMIN, VMAX = -0.5, 2.5          # rentang nilai sah (m); HARUS sama dengan Station.valid "patimban" di app_pasut.py
 BACKFILL_DAYS = 45              # run pertama (CSV belum ada): tarik sekian hari ke belakang
                                 # (untuk latih UTide, naikkan dulu ke mis. 365 sebelum run pertama, lalu kembalikan)
@@ -222,6 +217,11 @@ def main() -> int:
     print(f"Tersimpan. Data terakhir {last + WIB:%Y-%m-%d %H:%M} WIB ({umur:.0f} menit lalu), nilai {ok.iloc[-1]['nilai']} m")
     return 0
 
-
+print("Login HTTP status:", response.status_code)
+print("Content-Type:", response.headers.get("Content-Type"))
+print("Server:", response.headers.get("Server"))
+print("CF-Ray:", response.headers.get("CF-Ray"))
+print("CF-Mitigated:", response.headers.get("cf-mitigated"))
+print("Body awal:", repr(response.text[:500]))
 if __name__ == "__main__":
     sys.exit(main())

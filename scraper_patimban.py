@@ -59,13 +59,16 @@ class MMSClient:
         self.user, self.password = user, password
         self.s = None
 
-    def login(self) -> None:
+        def login(self) -> None:
         s = requests.Session()
         s.headers.update({
             "kbn-xsrf": "true",
             "x-elastic-internal-origin": "Kibana",
             "elastic-api-version": "1",
             "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+            "Origin": "https://mms.bmkg.go.id",
+            "Referer": f"{BASE}/login",
         })
         print("   login MMS...", flush=True)
         t0 = time.time()
@@ -74,7 +77,7 @@ class MMSClient:
             "currentURL": f"{BASE}/login?next=%2Fseecharts%2Fapp%2Fdashboards",
             "params": {"username": self.user, "password": self.password},
         }, timeout=(10, 30))
-                print(f"   login selesai: HTTP {r.status_code} ({time.time() - t0:.1f} dtk)", flush=True)
+        print(f"   login selesai: HTTP {r.status_code} ({time.time() - t0:.1f} dtk)", flush=True)
         if r.status_code != 200:
             print("   headers:", dict(r.headers))
             print("   body:", r.text[:500])

@@ -59,7 +59,7 @@ class MMSClient:
         self.user, self.password = user, password
         self.s = None
 
-        def login(self) -> None:
+    def login(self) -> None:
         s = requests.Session()
         s.headers.update({
             "kbn-xsrf": "true",

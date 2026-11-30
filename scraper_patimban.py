@@ -74,8 +74,10 @@ class MMSClient:
             "currentURL": f"{BASE}/login?next=%2Fseecharts%2Fapp%2Fdashboards",
             "params": {"username": self.user, "password": self.password},
         }, timeout=(10, 30))
-        print(f"   login selesai: HTTP {r.status_code} ({time.time() - t0:.1f} dtk)", flush=True)
+                print(f"   login selesai: HTTP {r.status_code} ({time.time() - t0:.1f} dtk)", flush=True)
         if r.status_code != 200:
+            print("   headers:", dict(r.headers))
+            print("   body:", r.text[:500])
             raise RuntimeError(f"Login MMS gagal: HTTP {r.status_code}")
         self.s = s
 

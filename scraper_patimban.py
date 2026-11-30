@@ -217,11 +217,5 @@ def main() -> int:
     print(f"Tersimpan. Data terakhir {last + WIB:%Y-%m-%d %H:%M} WIB ({umur:.0f} menit lalu), nilai {ok.iloc[-1]['nilai']} m")
     return 0
 
-print("Login HTTP status:", response.status_code)
-print("Content-Type:", response.headers.get("Content-Type"))
-print("Server:", response.headers.get("Server"))
-print("CF-Ray:", response.headers.get("CF-Ray"))
-print("CF-Mitigated:", response.headers.get("cf-mitigated"))
-print("Body awal:", repr(response.text[:500]))
 if __name__ == "__main__":
     sys.exit(main())

@@ -134,7 +134,7 @@ class Station:
     sumber_obs: tuple[str, ...]
     lat_offset: Optional[float] = None     # muka surutan perkiraan (m, di datum sensor); None = opsi LAT tidak tersedia
     shift: float = 0.0                     # (internal) offset yang sedang diterapkan pada tampilan
-    datum: str = "Sensor (nol alat)"       # (internal) label datum yang sedang tampil
+    datum: str = "Sensor"       # (internal) label datum yang sedang tampil
     lat: float = -6.110                    # lintang geografis stasiun (derajat, +U / -S)
     lon: float = 106.880                   # bujur geografis stasiun (derajat, +T / -B)
 

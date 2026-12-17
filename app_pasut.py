@@ -55,7 +55,6 @@ ENABLE_DOWNLOAD = False
 TREN_NAIK_TURUN_TOLERANSI = 0.05
 TREN_JAM_KEDEPAN = 3
 FORECAST_WINDOW_HOURS = 24
-CHART_HEIGHT = 330          # px; naikkan jika layar lebih tinggi, turunkan untuk laptop kecil
 JUMLAH_PUNCAK = 4           # jumlah kartu "puncak prediksi berikutnya"
 
 # Data observasi digambar mulai N jam SEBELUM awal rentang grafik (sumbu x tetap dipotong di awal rentang),
@@ -515,9 +514,27 @@ def staff_water_css() -> str:
     return css
 
 
+def fit_screen_css() -> str:
+    """Satu layar tanpa scroll (layar lebar). Di layar pendek, judul + panel atas + kartu puncak diperkecil,
+    dan tinggi grafik mengambil sisa tinggi jendela. Grafik TIDAK di-zoom supaya tooltip tetap pas di kursor.
+    TOP_H = tinggi judul + panel atas pada ukuran 100%; REST = jarak + kepala kartu grafik (px)."""
+    TOP_H, REST, BASE, STEP = 410, 130, 870, 25
+    css = (
+        '[data-testid="stMain"] [data-testid="stElementContainer"]:has(style){display:none}'
+        '[data-testid="stMain"] [data-testid="stElementContainer"]:has(iframe[title*="autorefresh"]){position:absolute}'
+        '@media (min-width:1000px){:root{--z:1}'
+        '.mh,.hero,.pkc{zoom:var(--z)}'
+        f'[data-testid="stPlotlyChart"],[data-testid="stPlotlyChart"] .js-plotly-plot'
+        f'{{height:max(200px,calc(100vh - {REST}px - {TOP_H}px * var(--z)))!important}}}}'
+    )
+    for h in range(BASE, 560, -STEP):
+        css += f'@media (min-width:1000px) and (max-height:{h}px){{:root{{--z:{(h - STEP) / BASE:.3f}}}}}'
+    return css
+
+
 def inject_css() -> None:
     root = ":root{" + "".join(f"--{k}:{v};" for k, v in COLORS.items()) + "}"
-    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}{staff_water_css()}</style>",
+    st.markdown(f"<style>{FONT_IMPORT}{root}{CSS}{water_anim_css()}{staff_water_css()}{fit_screen_css()}</style>",
                 unsafe_allow_html=True)
 
 
@@ -2039,7 +2056,8 @@ def build_main_chart(stn: Station, df_pred: Optional[pd.DataFrame], col_t: Optio
     dtick = 6 * 3600 * 1000 if n_days <= 4 else (12 * 3600 * 1000 if n_days <= 8 else None)
     grid = "#183049"
     fig.update_layout(
-        height=CHART_HEIGHT,
+        height=None,
+        autosize=True,
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
@@ -2177,7 +2195,8 @@ def main() -> None:
             if fig is None:
                 st.info("Tidak ada data pada rentang tanggal ini. Ubah rentang waktu di sidebar.")
             else:
-                st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+                st.plotly_chart(fig, use_container_width=True, height="stretch",
+                                config={"displayModeBar": False, "responsive": True})
 
     if df_pred is not None:
         c_chart, c_peaks = st.columns([3.5, 1], gap="small")

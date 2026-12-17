@@ -248,9 +248,11 @@ COLORS = {
 }
 
 LEVELS = {
-    "aman": {"label": "AMAN", "color": "#34D399", "ink": "#04281C", "soft": "rgba(52,211,153,.14)"},
+    "aman": {"label": "DI BAWAH WASPADA", "color": "#38BDF8", "ink": "#04233A", "soft": "rgba(56,189,248,.14)"},
     "waspada": {"label": "WASPADA", "color": "#FBBF24", "ink": "#2B1A00", "soft": "rgba(251,191,36,.16)"},
     "awas": {"label": "AWAS", "color": "#F87171", "ink": "#2D0606", "soft": "rgba(248,113,113,.18)"},
+    # Sensor kosong/tertunda: status tidak boleh disimpulkan dari prediksi saja
+    "tanpadata": {"label": "DATA BELUM TERKINI", "color": "#93A9C1", "ink": "#08182A", "soft": "rgba(147,169,193,.14)"},
     # Level netral: dipakai stasiun yang ambangnya belum ditetapkan (bukan bagian dari LEVEL_ORDER)
     "netral": {"label": "OBSERVASI", "color": "#93A9C1", "ink": "#08182A", "soft": "rgba(147,169,193,.14)"},
 }
@@ -409,14 +411,14 @@ CSS = """
 .rd__top{display:flex;justify-content:flex-start;align-items:center;gap:44px;flex-wrap:wrap}
 .mw{display:flex;flex-direction:column;justify-content:center;gap:10px;align-self:stretch;
   border-left:1px solid var(--line);padding-left:30px}
-.mw__h{font:600 15px/1.2 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.mw__h{font:600 19px/1.2 'Barlow Semi Condensed',sans-serif;color:var(--text)}
 .mw__r{display:flex;gap:18px;align-items:center}
 @media (max-width:900px){.mw{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:12px;width:100%}}
 .mw__t{display:flex;flex-direction:column;gap:4px;min-width:0}
-.mw__n{font:600 20px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
-.mw__s{font-size:12px;color:var(--muted)}
-.mw__tide{align-self:flex-start;font-size:12px;font-weight:600;padding:2px 9px;border-radius:5px}
-.mw__nx{font-size:12px;color:var(--muted);line-height:1.35}
+.mw__n{font:700 26px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.mw__s{font-size:15px;color:var(--muted)}
+.mw__tide{align-self:flex-start;font-size:14px;font-weight:600;padding:2px 9px;border-radius:5px}
+.mw__nx{font-size:14px;color:var(--muted);line-height:1.35}
 .mw__nx b{color:var(--text);font-weight:600}
 .moon-wrap{position:relative;width:104px;height:104px;flex:none}
 .moon-wrap--lit{animation:breathe 7s ease-in-out infinite}
@@ -1578,11 +1580,11 @@ def render_sidebar_top(sekarang: datetime, now: datetime) -> tuple[Station, date
                 lvl = highest([classify(o.value, s) for _, o in obs_ok])
             else:
                 lvl = "netral"          # ambang belum ditetapkan: badge netral "OBSERVASI"
-            chip = f'<span class="lv" style="{lv_vars(lvl)}">{LEVELS[lvl]["label"]}</span>' if lvl else ""
+            chip = f'<span class="lv" style="{lv_vars(lvl)}">{LEVELS[lvl]["label"]}</span>' if lvl and lvl != "aman" else ""
             if obs_ok:
                 src, o = obs_ok[0]
                 val = f'{o.value:.2f}<small>m</small>'
-                meta = f'{src.short}, obs. {o.waktu:%H:%M}' + (" (tertunda)" if o.stale else "")
+                meta = f'{src.short}, {"data terakhir" if o.stale else "obs."} {o.waktu:%H:%M}'
             else:
                 val, meta = "N/A", "Data observasi tidak tersedia"
             cards += (f'<div class="stn{" on" if s.key == stn.key else ""}"><div class="sn"><span>{s.nama}</span>{chip}</div>'
@@ -1811,6 +1813,9 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
     level = highest([classify(v, stn) for v in readings.values()]) if thr_ok else "netral"
     triggered = [n for n, v in readings.items() if v is not None and classify(v, stn) == level]
 
+    if level == "aman" and not any((o := obs[src.key]) and not o.stale for src in stn.obs):
+        level = "tanpadata"
+
     # Prediksi 24 jam ke depan + ringkasan harian
     peak = None
     mx = mn = None
@@ -1837,8 +1842,8 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
             delta = f'<span class="dl {cls}">{arrow} {abs(d):.2f} m dari prediksi</span>'
         else:
             delta = '<span class="dl flat">Prediksi belum tersedia</span>'
-        tag = '<span class="tag">Tertunda</span>' if o0.stale else ""
-        meta = f'<span class="meta">Obs. {o0.waktu:%d %b %H:%M} WIB</span>{tag}'
+        jam = f"{o0.waktu:%H:%M}" if o0.waktu.date() == now.date() else f"{o0.waktu:%d %b %H:%M}"
+        meta = f'<span class="meta">{"Data terakhir" if o0.stale else "Obs."} {jam} WIB</span>'
     elif h_now is not None:
         big, label = f"{h_now:.2f}", "Prediksi pasut saat ini (observasi tidak tersedia)"
         delta, meta = "", ""
@@ -1849,7 +1854,7 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
     if not thr_ok:
         msg = "Ambang waspada/awas belum ditetapkan, status rob tidak dihitung."
         chip_level = "netral"
-    elif level != "aman":
+    elif level not in ("aman", "tanpadata"):
         msg = f"Ambang {LEVELS[level]['label'].lower()} terlampaui pada: {', '.join(triggered)}."
         chip_level = level
     elif peak_level and peak_level != "aman":
@@ -1857,8 +1862,8 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
                f"{fmt_countdown(peak[1] - now)} lagi.")
         chip_level = peak_level
     else:
-        msg = f"Semua pembacaan di bawah ambang waspada ({stn.thr_waspada:.2f} m)."
-        chip_level = "aman"
+        msg = ""                      # di bawah waspada / data tertunda: tanpa komentar
+        chip_level = level
 
     # Tren
     if df_pred is not None and h_now is not None:
@@ -1898,6 +1903,9 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
             tiles += tile("Maks observasi hari ini", f"background:{src0.color}",
                           f"{dobs.loc[j, 'nilai']:.2f}<small>m, {dobs.loc[j, 'waktu']:%H:%M}</small>")
 
+    badge = (f'<span class="bd" style="{lv_vars(level)}">{LEVELS[level]["label"]}</span>'
+             if level in ("waspada", "awas", "netral") else "")
+    pot = f'<div class="pot">{msg}</div>' if msg else ""
     unit = "m LAT" if stn.shift else "m"
     cols = [((o.value if (o := obs[src.key]) else None), src.color) for src in stn.obs]
     html(
@@ -1910,8 +1918,8 @@ def render_hero(stn: Station, now: datetime, h_now: Optional[float], obs: dict,
               {moon_widget_html(now, stn)}
               {astro_panel_html(now)}
             </div>
-            <div class="row"><span class="bd" style="{lv_vars(level)}">{LEVELS[level]['label']}</span>{delta}{meta}</div>
-            <div class="pot">{msg}</div>
+            <div class="row">{badge}{delta}{meta}</div>
+            {pot}
           </div>
           <div class="tiles">{tiles}</div>
         </div>
@@ -2159,8 +2167,9 @@ def render_next_peaks(stn: Station, df_pred: pd.DataFrame, col_t: str, col_v: st
         cards += (
             f'<div class="pc"><div><div class="pd">{label}, {t:%H:%M} WIB</div>'
             f'<div class="pv">{v:.2f}<small>m</small></div></div>'
-            f'<div><span class="lv" style="{lv_vars(lvl)}">{LEVELS[lvl]["label"]}</span>'
-            f'<div class="pe">{fmt_countdown(t - now)} lagi</div></div></div>'
+            + "<div>"
+            + (f'<span class="lv" style="{lv_vars(lvl)}">{LEVELS[lvl]["label"]}</span>' if lvl != "aman" else "")
+            + f'<div class="pe">{fmt_countdown(t - now)} lagi</div></div></div>'
         )
     html(f'<div class="pkc">{cards}</div>')
 

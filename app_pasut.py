@@ -1066,7 +1066,14 @@ def moon_disc_html(info: dict) -> str:
             f'<stop offset="{o}" stop-color="{warna}" stop-opacity="{v}"/>'
             for o, v in ((0.50, 0.70), (0.58, 0.40), (0.67, 0.19), (0.80, 0.07), (1.0, 0.0))
         )
+        # Sisi gelap tidak berpendar: aura dipudarkan mulai dari garis terminator
+        batas = 52 + 52 * (1.0 - 2.0 * f) - 45 * max(0.0, 2.0 * f - 1.0)
         glow_layer = (
+            f'<linearGradient id="bmkgLitFade" gradientUnits="userSpaceOnUse" '
+            f'x1="{batas - 4:.1f}" y1="0" x2="{batas + 28:.1f}" y2="0">'
+            f'<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>'
+            f'<mask id="bmkgLitSide" maskUnits="userSpaceOnUse" x="-60" y="-60" width="224" height="224">'
+            f'<rect x="-60" y="-60" width="224" height="224" fill="url(#bmkgLitFade)"/></mask>'
             f'<radialGradient id="bmkgAura" gradientUnits="userSpaceOnUse" cx="52" cy="52" r="89">'
             f'{stops}</radialGradient>'
             # pendar hanya di LUAR cakram, supaya sisi gelap tidak ikut menyala
@@ -1074,10 +1081,10 @@ def moon_disc_html(info: dict) -> str:
             f'<rect x="-44" y="-44" width="192" height="192" fill="#fff"/>'
             f'<circle cx="52" cy="52" r="51.5" fill="#000"/></mask>'
             f'<g mask="url(#bmkgOutside)" opacity="{glow_op:.3f}">'
-            f'<g transform="rotate({rot_lit:.1f} 52 52)">'
+            f'<g transform="rotate({rot_lit:.1f} 52 52)"><g mask="url(#bmkgLitSide)">'
             f'<circle cx="{52 + geser:.1f}" cy="52" r="89" fill="url(#bmkgAura)"/>'
             f'<path d="{lit_path}" fill="{warna}" opacity="0.75" filter="url(#bmkgMoonGlow)"/>'
-            f'</g></g>'
+            f'</g></g></g>'
         )
 
     shade = 0.18 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)

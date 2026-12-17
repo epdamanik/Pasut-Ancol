@@ -1048,18 +1048,36 @@ def moon_disc_html(info: dict) -> str:
     lit_path = _lit_phase_path(f, 52.0)
     tex = _moon_texture()
 
-    # Cahaya hanya keluar dari bulan yang bersinar; saat tertutup (f <= 1.5%), nol cahaya
+    # Pendar bulan = hamburan cahaya di atmosfer Bumi (bulan sendiri tidak punya atmosfer):
+    # paling terang menempel di tepi, lalu memudar cepat. Kekuatannya mengikuti kurva terang
+    # fase (Allen): separuh bulan hanya ~9% dari purnama, dipangkatkan 0.4 agar tetap terlihat.
     if f <= 0.015 or not lit_path:
         glow_op = 0.0
         glow_layer = ""
     else:
-        glow_op = min(0.95, ((f - 0.015) / 0.985) ** 0.85 * 0.95)
-        halo_op = glow_op * 0.075 * f             # halo BULAT tipis (naikkan 0.20 -> 0.30 bila kurang terasa)
+        sudut = math.degrees(math.acos(2.0 * f - 1.0))              # sudut fase (0 = purnama)
+        fluks = 10 ** (-0.4 * (0.026 * sudut + 4e-9 * sudut ** 4))  # terang relatif thd purnama
+        glow_op = fluks ** 0.4
+        # Bulan rendah tampak jingga karena cahayanya menembus atmosfer lebih tebal
+        alt = info.get("alt", 45.0)
+        warna = "#FFB870" if 0 <= alt < 10 else "#FFE0B5" if 10 <= alt < 25 else "#E6EEFF"
+        geser = 7.0 * (1.0 - f)                                     # pusat pendar condong ke sisi terang
+        stops = "".join(
+            f'<stop offset="{o}" stop-color="{warna}" stop-opacity="{v}"/>'
+            for o, v in ((0.50, 0.70), (0.58, 0.40), (0.67, 0.19), (0.80, 0.07), (1.0, 0.0))
+        )
         glow_layer = (
-            f'<g filter="url(#bmkgMoonGlow)">'
-            f'<circle cx="52" cy="52" r="50" fill="#FFE8D2" opacity="{halo_op:.3f}"/></g>'
-            f'<g transform="rotate({rot_lit:.1f} 52 52)" filter="url(#bmkgMoonGlow)" opacity="{glow_op * 0.30:.3f}">'
-            f'<path d="{lit_path}" fill="#FFE8D2"/></g>'
+            f'<radialGradient id="bmkgAura" gradientUnits="userSpaceOnUse" cx="52" cy="52" r="89">'
+            f'{stops}</radialGradient>'
+            # pendar hanya di LUAR cakram, supaya sisi gelap tidak ikut menyala
+            f'<mask id="bmkgOutside" maskUnits="userSpaceOnUse" x="-44" y="-44" width="192" height="192">'
+            f'<rect x="-44" y="-44" width="192" height="192" fill="#fff"/>'
+            f'<circle cx="52" cy="52" r="51.5" fill="#000"/></mask>'
+            f'<g mask="url(#bmkgOutside)" opacity="{glow_op:.3f}">'
+            f'<g transform="rotate({rot_lit:.1f} 52 52)">'
+            f'<circle cx="{52 + geser:.1f}" cy="52" r="89" fill="url(#bmkgAura)"/>'
+            f'<path d="{lit_path}" fill="{warna}" opacity="0.75" filter="url(#bmkgMoonGlow)"/>'
+            f'</g></g>'
         )
 
     shade = 0.18 * (1.0 - f) ** 0.7              # peredupan dekat terminator (0 saat purnama)
@@ -1093,7 +1111,7 @@ def moon_disc_html(info: dict) -> str:
         f'<defs>'
         f'<clipPath id="bmkgMoonDisc"><circle cx="52" cy="52" r="52"/></clipPath>'
         f'<filter id="bmkgMoonGlow" x="-60%" y="-60%" width="220%" height="220%">'
-        f'<feGaussianBlur in="SourceGraphic" stdDeviation="14"/>'
+        f'<feGaussianBlur in="SourceGraphic" stdDeviation="5"/>'
         f'</filter>'
         f'<filter id="bmkgTermBlur" x="-15%" y="-15%" width="130%" height="130%">'
         f'<feGaussianBlur stdDeviation="1.6"/>'

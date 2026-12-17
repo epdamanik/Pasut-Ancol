@@ -323,7 +323,13 @@ CSS = """
 [data-testid="stVerticalBlockBorderWrapper"]{background:var(--panel);border-radius:12px;border-color:var(--line)}
 
 /* Header */
-.mh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.mh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.mh-l{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.id{display:flex;align-items:center;gap:12px;padding-right:18px;border-right:1px solid var(--line)}
+.id-logo{width:48px;height:48px;border-radius:9px;background:#fff;display:grid;place-items:center;flex:none}
+.id-logo img{max-width:40px;max-height:40px;object-fit:contain}
+.id-a{font:700 19px/1.15 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.id-b{font-size:12.5px;color:var(--muted);margin-top:2px}
 .mt{font:700 26px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
 .ms{color:var(--muted);font-size:13px;margin-top:2px}
 .mp{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
@@ -438,6 +444,7 @@ CSS = """
 @media (max-width:900px){
   .hero{grid-template-columns:1fr}.staff{margin:0 auto}.big{font-size:48px}.tiles{grid-column:auto}
   .block-container{padding:1.8rem 1rem 1rem}.mt{font-size:21px}
+  .id{border-right:0;padding-right:0}.id-a{font-size:16px}
   .as{border-left:0;padding-left:0;max-width:none}
 }
 """
@@ -1664,11 +1671,19 @@ def render_sidebar_bottom(stn: Station, df_pred: Optional[pd.DataFrame], col_t: 
 # 6. HEADER
 # =========================================================================
 def render_header(stn: Station, sekarang: datetime) -> None:
+    logo = logo_b64()
+    mark = (f'<div class="id-logo"><img src="data:image/png;base64,{logo}" alt="Logo BMKG"></div>'
+            if logo else "")
     html(
         f"""
         <div class="mh">
-          <div><div class="mt">Monitoring Tinggi Muka Air Real-Time</div>
-          <div class="ms">{stn.nama}, {stn.judul} &middot; Datum: {stn.datum}</div></div>
+          <div class="mh-l">
+            <div class="id">{mark}<div>
+              <div class="id-a">Stasiun Meteorologi Kelas I<br>Maritim Tanjung Priok</div>
+              <div class="id-b">BMKG</div></div></div>
+            <div><div class="mt">Monitoring Tinggi Muka Air Real-Time</div>
+            <div class="ms">{stn.nama}, {stn.judul} &middot; Datum: {stn.datum}</div></div>
+          </div>
           <div class="mp"><span class="live"></span>Per {fmt_tgl(sekarang)}, {sekarang:%H:%M} WIB</div>
         </div>
         """

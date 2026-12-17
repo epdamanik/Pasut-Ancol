@@ -1226,7 +1226,7 @@ def moon_widget_html(now: datetime, stn: Optional[Station] = None) -> str:
         return f"{dt:%d} {BULAN_SINGKAT[dt.month - 1]}, {dt:%H:%M}"
 
     return (
-        f'<div class="mw"><div class="mw__h">🌙 Kondisi bulan saat ini</div>'
+        f'<div class="mw"><div class="mw__h">🌙 Fase bulan hari ini</div>'
         f'<div class="mw__r">{moon_disc_html(mi)}<div class="mw__t">'
         f'<div class="mw__n">{nama}</div>'
         f'<div class="mw__s">Bagian terang {mi["illum"] * 100:.0f}%, umur bulan {mi["umur"]:.1f} hari</div>'

@@ -283,7 +283,7 @@ CSS = """
   visibility:visible!important}
 [data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]{
   color:var(--text)}
-.block-container{max-width:none;padding:1.8rem 1.4rem .6rem}
+.block-container{max-width:none;padding:2.8rem 1.4rem .6rem}
 [data-testid="stVerticalBlock"]{gap:.55rem}
 /* Streamlit memberi margin-bottom negatif pada markdown: hapus agar blok HTML tidak saling menimpa */
 [data-testid="stMarkdown"],[data-testid="stMarkdownContainer"],.stMarkdown{margin-bottom:0!important}
@@ -518,7 +518,7 @@ def fit_screen_css() -> str:
     """Satu layar tanpa scroll (layar lebar). Di layar pendek, judul + panel atas + kartu puncak diperkecil,
     dan tinggi grafik mengambil sisa tinggi jendela. Grafik TIDAK di-zoom supaya tooltip tetap pas di kursor.
     TOP_H = tinggi judul + panel atas pada ukuran 100%; REST = jarak + kepala kartu grafik (px)."""
-    TOP_H, REST, BASE, STEP = 410, 130, 870, 25
+    TOP_H, REST, BASE, STEP = 410, 146, 885, 25
     css = (
         '[data-testid="stMain"] [data-testid="stElementContainer"]:has(style){display:none}'
         '[data-testid="stMain"] [data-testid="stElementContainer"]:has(iframe[title*="autorefresh"]){position:absolute}'
@@ -2152,7 +2152,7 @@ def calc_monthly_metrics(pred_df: pd.DataFrame, obs_df: pd.DataFrame) -> Optiona
 # =========================================================================
 def main() -> None:
     st.set_page_config(page_title=PAGE_TITLE, layout="wide", page_icon=PAGE_ICON,
-                       initial_sidebar_state="expanded")
+                       initial_sidebar_state="collapsed")
     setup_smart_autorefresh()
     inject_css()
 

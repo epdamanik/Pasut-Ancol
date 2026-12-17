@@ -407,7 +407,11 @@ CSS = """
 
 /* Fase bulan (di samping angka TMA) — inline SVG: maria, kawah & sinar sesuai selenografi asli */
 .rd__top{display:flex;justify-content:flex-start;align-items:center;gap:44px;flex-wrap:wrap}
-.mw{display:flex;gap:18px;align-items:center}
+.mw{display:flex;flex-direction:column;justify-content:center;gap:10px;align-self:stretch;
+  border-left:1px solid var(--line);padding-left:30px}
+.mw__h{font:600 15px/1.2 'Barlow Semi Condensed',sans-serif;color:var(--text)}
+.mw__r{display:flex;gap:18px;align-items:center}
+@media (max-width:900px){.mw{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:12px;width:100%}}
 .mw__t{display:flex;flex-direction:column;gap:4px;min-width:0}
 .mw__n{font:600 20px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--text)}
 .mw__s{font-size:12px;color:var(--muted)}
@@ -1209,16 +1213,24 @@ def moon_widget_html(now: datetime, stn: Optional[Station] = None) -> str:
             "neap": "background:rgba(56,189,248,.14);color:#7DD3FC",
             "mid": "background:rgba(147,169,193,.14);color:#93A9C1"}[mi["tide_key"]]
 
+    # Bahasa awam untuk pengunjung posko
+    nama = {"Kuartal Pertama": "Bulan separuh (kuartal pertama)",
+            "Kuartal Akhir": "Bulan separuh (kuartal akhir)"}.get(mi["nama"], mi["nama"])
+    ket_pasut = {"spring": "Selisih pasang-surut biasanya besar",
+                 "neap": "Selisih pasang-surut biasanya kecil",
+                 "mid": "Selisih pasang-surut biasanya sedang"}[mi["tide_key"]]
+
     def fmt(dt: datetime) -> str:
         return f"{dt:%d} {BULAN_SINGKAT[dt.month - 1]}, {dt:%H:%M}"
 
     return (
-        f'<div class="mw">{moon_disc_html(mi)}<div class="mw__t">'
-        f'<div class="mw__n">{mi["nama"]}</div>'
-        f'<div class="mw__s">Iluminasi {mi["illum"] * 100:.0f}%, umur {mi["umur"]:.1f} hari</div>'
-        f'<div class="mw__tide" style="{chip}">{mi["tide"]}</div>'
-        f'<div class="mw__nx">Bulan baru <b>{fmt(mi["next_new"])}</b><br>Purnama <b>{fmt(mi["next_full"])}</b></div>'
-        f'</div></div>'
+        f'<div class="mw"><div class="mw__h">🌙 Kondisi bulan saat ini</div>'
+        f'<div class="mw__r">{moon_disc_html(mi)}<div class="mw__t">'
+        f'<div class="mw__n">{nama}</div>'
+        f'<div class="mw__s">Bagian terang {mi["illum"] * 100:.0f}%, umur bulan {mi["umur"]:.1f} hari</div>'
+        f'<div class="mw__tide" style="{chip}">{ket_pasut}</div>'
+        f'<div class="mw__nx">Bulan baru berikutnya <b>{fmt(mi["next_new"])}</b><br>Purnama berikutnya <b>{fmt(mi["next_full"])}</b></div>'
+        f'</div></div></div>'
     )
 
 

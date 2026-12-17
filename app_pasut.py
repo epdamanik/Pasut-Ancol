@@ -325,6 +325,11 @@ CSS = """
 /* Header */
 .mh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .mh-l{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+/* Tombol sidebar di kiri logo, bukan di atasnya */
+@media (min-width:1000px){
+  .mh{padding-left:28px}
+  [data-testid="stExpandSidebarButton"]{transform:translate(-10px,calc(3.4rem * var(--z,1)))}
+}
 .id{display:flex;align-items:center;gap:12px;padding-right:18px;border-right:1px solid var(--line)}
 .id-logo{width:48px;height:48px;border-radius:9px;background:#fff;display:grid;place-items:center;flex:none}
 .id-logo img{max-width:40px;max-height:40px;object-fit:contain}
